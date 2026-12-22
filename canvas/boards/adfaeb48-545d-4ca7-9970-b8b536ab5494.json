@@ -1,0 +1,25 @@
+{
+  "version": 2,
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "nodes": [
+    {
+      "id": "document-9e6d6061",
+      "type": "document",
+      "position": {
+        "x": 96,
+        "y": 96
+      },
+      "width": 680,
+      "height": 750,
+      "title": "脆皮捏捏｜微信与抖音小游戏商业上线方案",
+      "data": {
+        "documentId": "3470c86d-a4e3-4542-812b-67ed67b043ee"
+      }
+    }
+  ],
+  "edges": [],
+  "id": "adfaeb48-545d-4ca7-9970-b8b536ab5494"
+}
