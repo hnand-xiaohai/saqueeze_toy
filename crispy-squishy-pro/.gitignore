@@ -10,6 +10,10 @@ wxapp/build/gen/
 wxapp/minigame/game.js
 wxapp/minigame/env.bin
 wxapp/minigame/sounds/
+ttapp/minigame/game.js
+ttapp/minigame/env.bin
+ttapp/minigame/sounds/
+ttapp/minigame/thumbs/
 
 # 依赖
 node_modules/

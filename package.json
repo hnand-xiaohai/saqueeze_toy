@@ -3,7 +3,10 @@
   "private": true,
   "scripts": {
     "dev": "vite",
-    "build": "vite build"
+    "build": "vite build",
+    "build:wx": "node crispy-squishy-pro/wxapp/build/build.mjs --target=wx",
+    "build:tt": "node crispy-squishy-pro/wxapp/build/build.mjs --target=tt",
+    "build:all": "npm run build && npm run build:wx && npm run build:tt"
   },
   "dependencies": {
     "three": "0.170.0"

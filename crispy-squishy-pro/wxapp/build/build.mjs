@@ -1,60 +1,135 @@
-// 从 ../../index.html 生成小程序用的 minigame/game.js。网页版改过之后，在这个文件夹里运行：node build.mjs
-import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
+// 双端小游戏构建脚本：支持微信小游戏（--target=wx）与抖音小游戏（--target=tt）
+// 从 index.html 抽取 3D 引擎核心，强校验统一玩具清单与缩略图，无 CDN 依赖打包。
+import { readFileSync, writeFileSync, mkdirSync, copyFileSync, readdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { build } from 'esbuild';
+import { validateCatalog, TOY_CATALOG } from '../../js/core/catalog.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const html = readFileSync(join(here, '../../index.html'), 'utf8');
+const rootPro = join(here, '../..');
+
+const args = process.argv.slice(2);
+const targetArg = args.find(a => a.startsWith('--target='));
+const target = targetArg ? targetArg.split('=')[1] : 'wx';
+if (target !== 'wx' && target !== 'tt') {
+  throw new Error(`不支持的构建目标: ${target}（仅支持 wx 或 tt）`);
+}
+
+// 1. 强校验统一玩具清单与缩略图文件（缺图或漏价直接失败）
+const wxThumbsDir = join(here, '../minigame/thumbs');
+const existingThumbs = new Set(existsSync(wxThumbsDir) ? readdirSync(wxThumbsDir) : []);
+validateCatalog(existingThumbs);
+
+// 2. 从 index.html 安全提取主引擎模块（兼容多行 import、任意 environmentIntensity 数值与相对路径）
+const html = readFileSync(join(rootPro, 'index.html'), 'utf8');
 const m = html.match(/<script type="module">([\s\S]*?)<\/script>/);
-if (!m) throw new Error('index.html 里没找到游戏代码');
-const lines = m[1].replace(/\r\n/g, '\n').split('\n');
-const imports = lines.filter(l => /^import /.test(l)), body = lines.filter(l => !/^import /.test(l)).join('\n');
-const n = (body.match(/new THREE\.CanvasTexture\(/g) || []).length;
-// 环境光：不能用半浮点缓冲的手机上，8 位缓冲存不下那么亮的灯——先把房间整体调暗 12 倍再烘焙，用的时候再乘回来
-const ENV_A = `scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.85;`;
-const ENV_B = "__bakeEnv(renderer, scene, THREE, RoomEnvironment);";
-if (!body.includes(ENV_A)) throw new Error('index.html 里设置环境光的那两行变了，build.mjs 里的 ENV_A 要跟着改');
-const src = imports.join('\n') + `
+if (!m) throw new Error('index.html 里没找到主引擎 <script type="module"> 代码');
+
+const scriptSrc = m[1].replace(/\r\n/g, '\n');
+// 正确抽取单行与多行 import 语句
+const importMatches = [];
+const bodyWithoutImports = scriptSrc.replace(/^\s*import\s[\s\S]*?from\s+['"][^'"]+['"];?[ \t]*$/gm, match => {
+  // 重写相对路径 ./js/... -> ../../js/...（适配 gen/game.js 所在层级）
+  importMatches.push(match.replace(/from\s+['"]\.\/js\//g, "from '../../../js/"));
+  return '';
+});
+
+const ENV_RE = /scene\.environment\s*=\s*pmrem\.fromScene\(new RoomEnvironment\(\),\s*0\.04\)\.texture;\s*\n\s*scene\.environmentIntensity\s*=\s*[0-9.]+;/;
+if (!ENV_RE.test(bodyWithoutImports)) {
+  throw new Error('index.html 里未找到 PMREM 环境光设置，请检查构建适配');
+}
+
+const ENV_B = '__bakeEnv(renderer, scene, THREE, RoomEnvironment);';
+const canvasTexCount = (bodyWithoutImports.match(/new THREE\.CanvasTexture\(/g) || []).length;
+
+const genDir = join(here, 'gen');
+mkdirSync(genDir, { recursive: true });
+
+const gameModuleSrc = `${importMatches.join('\n')}
 export function boot() {
-${body.replace(/new THREE\.CanvasTexture\(/g, '__tex(').replace(ENV_A, ENV_B)}
+${bodyWithoutImports.replace(/new THREE\.CanvasTexture\(/g, '__tex(').replace(ENV_RE, ENV_B)}
 window.__r = { renderer, scene };
 }
 `;
-mkdirSync(join(here, 'gen'), { recursive: true });
-writeFileSync(join(here, 'gen/game.js'), src);
-for (const f of ['shim.js', 'ui.js', 'main.js']) writeFileSync(join(here, 'gen', f), readFileSync(join(here, f)));
+writeFileSync(join(genDir, 'game.js'), gameModuleSrc);
+for (const f of ['shim.js', 'ui.js', 'main.js']) {
+  const content = readFileSync(join(here, f), 'utf8')
+    // 调整 gen/ 目录到 platform/ 与 js/core/ 的相对路径
+    .replace(/\.\.\/\.\.\/platform\//g, '../../../platform/')
+    .replace(/\.\.\/\.\.\/js\/core\//g, '../../../js/core/');
+  writeFileSync(join(genDir, f), content);
+}
 
-// 首页的捏捏列表也从 index.html 里读，保证两边一致
-const sections = [...html.matchAll(/<section>\s*<h2>(.*?)<\/h2>([\s\S]*?)<\/section>/g)].map(s => ({
-  title: s[1], toys: [...s[2].matchAll(/data-toy="(\w+)" data-name="(.*?)"/g)].map(t => ({ toy: t[1], name: t[2] })),
-}));
-const title = '电子捏捏乐', subtitle = '解压组合';
-writeFileSync(join(here, 'gen/toys.js'), 'export default ' + JSON.stringify({ title, subtitle, sections }, null, 1) + ';\n');
+// 3. 抽取音效时间轴元数据
+const soundWindow = {};
+new Function('window', 'atob', readFileSync(join(rootPro, 'sounds.js'), 'utf8'))(soundWindow, null);
+writeFileSync(join(genDir, 'sounds-meta.js'), 'export default ' + JSON.stringify(soundWindow.NIE_SOUNDS.meta) + ';\n');
 
-// 录音：每段里“响”的位置表打进代码，mp3 文件本身放进小游戏包
-{ const w = {}; new Function('window', 'atob', readFileSync(join(here, '../../sounds.js'), 'utf8'))(w, null);
-  writeFileSync(join(here, 'gen/sounds-meta.js'), 'export default ' + JSON.stringify(w.NIE_SOUNDS.meta) + ';\n');
-  if (!process.argv[2]) { copyFileSync(join(here, 'env-384x512.rgbe'), join(here, '../minigame/env.bin')); mkdirSync(join(here, '../minigame/sounds'), { recursive: true }); for (const n in w.NIE_SOUNDS.meta) copyFileSync(join(here, '../../sounds', n + '.mp3'), join(here, '../minigame/sounds', n + '.mp3')); } }
+// 4. 准备目标小游戏输出目录（wxapp/minigame 或 ttapp/minigame）
+const outDir = target === 'tt'
+  ? join(rootPro, 'ttapp/minigame')
+  : join(here, '../minigame');
 
-const out = process.argv[2] || join(here, '../minigame/game.js');
+mkdirSync(join(outDir, 'sounds'), { recursive: true });
+mkdirSync(join(outDir, 'thumbs'), { recursive: true });
+
+copyFileSync(join(here, 'env-384x512.rgbe'), join(outDir, 'env.bin'));
+for (const name in soundWindow.NIE_SOUNDS.meta) {
+  copyFileSync(join(rootPro, 'sounds', name + '.mp3'), join(outDir, 'sounds', name + '.mp3'));
+}
+
+if (target === 'tt') {
+  // 复制所有已校验缩略图与分享图到抖音小游戏包，并生成抖音 game.json
+  for (const file of existingThumbs) {
+    copyFileSync(join(wxThumbsDir, file), join(outDir, 'thumbs', file));
+  }
+  for (const shareImg of ['share.jpg', 'share-timeline.jpg']) {
+    const srcImg = join(here, '../minigame', shareImg);
+    if (existsSync(srcImg)) copyFileSync(srcImg, join(outDir, shareImg));
+  }
+  const ttGameJson = {
+    deviceOrientation: 'portrait',
+    networkTimeout: { request: 10000, connectSocket: 10000, uploadFile: 10000, downloadFile: 10000 },
+  };
+  writeFileSync(join(outDir, 'game.json'), JSON.stringify(ttGameJson, null, 2) + '\n');
+}
+
+const outFile = join(outDir, 'game.js');
 await build({
-  entryPoints: [join(here, 'gen/main.js')], outfile: out, bundle: true, format: process.argv[3] || 'cjs', globalName: process.argv[3] === 'iife' ? 'NIE' : undefined,
-  minify: true, target: 'es2018', platform: 'neutral', mainFields: ['module', 'main'], legalComments: 'none',
-  inject: [join(here, 'gen/shim.js')], nodePaths: [join(here, 'node_modules')],
-  plugins: [{ name: 'three-ldr', setup(b) { b.onLoad({ filter: /three\.module\.js$/ }, a => {      // three.js 里两处写死用半浮点缓冲的地方，改成看适配层的开关
-    let t = readFileSync(a.path, 'utf8'); const sub = (x, y) => { if (t.split(x).length !== 2) throw new Error('three.js 里没找到要改的地方: ' + x); t = t.replace(x, y); };
-    sub(`type: HalfFloatType,
-			format: RGBAFormat,`, `type: __ldr() ? UnsignedByteType : HalfFloatType,
-			format: RGBAFormat,`);
-    sub(`type: ( extensions.has( 'EXT_color_buffer_half_float' ) || extensions.has( 'EXT_color_buffer_float' ) ) ? HalfFloatType : UnsignedByteType,
-					minFilter: LinearMipmapLinearFilter,
-					samples: 4,`,
-        `type: __ldrT() ? UnsignedByteType : HalfFloatType,
-					minFilter: LinearMipmapLinearFilter,
-					samples: __noms() ? 0 : 4,`);
-    return { contents: t, loader: 'js' };
-  }); } }],
+  entryPoints: [join(genDir, 'main.js')],
+  outfile: outFile,
+  bundle: true,
+  format: 'cjs',
+  minify: true,
+  target: 'es2018',
+  platform: 'neutral',
+  mainFields: ['module', 'main'],
+  legalComments: 'none',
+  define: {
+    __AD_UNIT_GOLD__: JSON.stringify(process.env.KACHA_AD_UNIT_GOLD || ''),
+  },
+  inject: [join(genDir, 'shim.js')],
+  nodePaths: [join(here, 'node_modules'), join(rootPro, '../node_modules')],
+  plugins: [{
+    name: 'three-ldr',
+    setup(b) {
+      b.onLoad({ filter: /three\.module\.js$/ }, a => {
+        let t = readFileSync(a.path, 'utf8');
+        const sub = (x, y) => {
+          if (t.split(x).length !== 2) throw new Error('three.js 里没找到要改的地方: ' + x);
+          t = t.replace(x, y);
+        };
+        sub(`type: HalfFloatType,\n\t\t\tformat: RGBAFormat,`, `type: __ldr() ? UnsignedByteType : HalfFloatType,\n\t\t\tformat: RGBAFormat,`);
+        sub(
+          `type: ( extensions.has( 'EXT_color_buffer_half_float' ) || extensions.has( 'EXT_color_buffer_float' ) ) ? HalfFloatType : UnsignedByteType,\n\t\t\t\t\tminFilter: LinearMipmapLinearFilter,\n\t\t\t\t\tsamples: 4,`,
+          `type: __ldrT() ? UnsignedByteType : HalfFloatType,\n\t\t\t\t\tminFilter: LinearMipmapLinearFilter,\n\t\t\t\t\tsamples: __noms() ? 0 : 4,`
+        );
+        return { contents: t, loader: 'js' };
+      });
+    },
+  }],
 });
-console.log('ok:', out, (readFileSync(out).length / 1024 | 0) + ' KB,', n, '张画布贴图,', sections.reduce((a, s) => a + s.toys.length, 0), '只捏捏');
+
+const sizeKB = (readFileSync(outFile).length / 1024) | 0;
+console.log(`[${target}] ok: ${outFile} (${sizeKB} KB, ${canvasTexCount} canvas tex, ${TOY_CATALOG.length} catalog toys verified)`);

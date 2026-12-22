@@ -707,3 +707,274 @@ body.clean :is(#rightRail, #diyDrawer) {
     transform: translateY(0);
   }
 }
+
+
+/* ── 《咔嚓捏捏铺》二开商业化 UI 增补 ── */
+#coinHud {
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+
+/* 首局轻引导条：位于拇指区上方，不遮挡中央玩具 */
+#guideBar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(92px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: none;
+  align-items: center;
+  gap: 10px;
+  max-width: min(92vw, 460px);
+  padding: 9px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  z-index: 12;
+}
+#guideBar.on { display: inline-flex; }
+body:not(.playing) #guideBar,
+body.clean #guideBar { display: none; }
+
+.guide-cta {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.guide-close {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(91, 70, 96, 0.1);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1;
+}
+
+/* 拇指区右侧抽屉展开按钮（默认收起温度/托盘/工坊，保持主屏留白） */
+#drawerToggle {
+  position: fixed;
+  right: calc(16px + env(safe-area-inset-right));
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  z-index: 11;
+}
+#drawerToggle.on {
+  background: var(--pill-strong);
+  color: var(--accent);
+  box-shadow: var(--shadow-active);
+}
+body:not(.playing) #drawerToggle,
+body.clean #drawerToggle { display: none; }
+
+#rightRail {
+  transition: transform 0.22s ease, opacity 0.22s ease;
+}
+#rightRail:not(.drawer-open) {
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(24px, -50%);
+}
+#rightRail.drawer-open {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(0, -50%);
+}
+
+/* 首页：捏捏铺顶栏、今日试吃、我的配方、首发 8 款切换 */
+.kacha-home-top {
+  width: 100%;
+  max-width: 1040px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.kacha-home-top h1 { margin: 0 !important; font-size: 28px !important; letter-spacing: 3px !important; }
+.kacha-sub { margin: 4px 0 0; font-size: 13px; color: var(--ink-soft); }
+.kacha-stats { display: flex; gap: 8px; }
+
+.kacha-panel {
+  width: 100%;
+  max-width: 1040px;
+  border-radius: 22px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+.kacha-panel-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.kacha-panel h3 { margin: 4px 0 2px; font-size: 17px; }
+.kacha-panel p { margin: 0; font-size: 12px; color: var(--ink-soft); }
+.kacha-tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+}
+.kacha-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(217, 107, 39, 0.14);
+  color: #b55215;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.stamp-row {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(91, 70, 96, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.stamp-label { font-size: 12px; color: var(--ink-soft); }
+.stamp-dots { display: flex; gap: 8px; }
+.stamp-dot {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  background: rgba(91, 70, 96, 0.1);
+  color: var(--ink-soft);
+}
+.stamp-dot.filled {
+  background: var(--accent);
+  color: #fff;
+}
+.weekly-claim {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  font-weight: 600;
+}
+.weekly-claimed { margin-top: 8px; font-size: 12px; color: #2c9b74; font-weight: 600; }
+
+.recipe-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.recipe-slot {
+  border-radius: 16px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.66);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.recipe-slot.empty {
+  justify-content: center;
+  border-style: dashed;
+  border-color: rgba(91, 70, 96, 0.25);
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 52px;
+}
+.recipe-meta b { display: block; font-size: 13px; }
+.recipe-meta small { font-size: 11px; color: var(--ink-soft); }
+.recipe-actions { display: flex; gap: 6px; }
+
+.mini-btn {
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(91, 70, 96, 0.1);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+.mini-btn.accent {
+  background: var(--accent);
+  color: #fff;
+}
+
+.kacha-catalog-bar {
+  width: 100%;
+  max-width: 1040px;
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.kacha-catalog-bar button.on {
+  background: var(--pill-strong);
+  color: var(--accent);
+  box-shadow: var(--shadow-active);
+}
+
+.card.locked .thumb { filter: saturate(0.45) brightness(0.92); }
+.price-badge {
+  margin-top: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(224, 82, 122, 0.14);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.diy-btn.secondary {
+  background: rgba(91, 70, 96, 0.1);
+  color: var(--ink);
+}
+
+/* 激励视频预览弹窗 */
+.kacha-modal {
+  position: fixed;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(38, 24, 46, 0.42);
+  z-index: 60;
+  padding: 20px;
+}
+.kacha-modal.open { display: flex; }
+.kacha-modal-card {
+  width: 100%;
+  max-width: 360px;
+  border-radius: 24px;
+  padding: 20px;
+  text-align: center;
+}
+.kacha-modal-card h3 { margin: 0 0 8px; font-size: 18px; }
+.kacha-modal-card p { margin: 0 0 12px; font-size: 13px; color: var(--ink-soft); line-height: 1.5; }
+.ad-countdown { min-height: 22px; font-size: 13px; font-weight: 700; color: var(--accent); margin-bottom: 12px; }
+.kacha-modal-actions { display: flex; gap: 10px; justify-content: center; }
+
+@media (max-width: 640px) {
+  .recipe-grid { grid-template-columns: 1fr; }
+  #guideBar { bottom: calc(106px + env(safe-area-inset-bottom)); font-size: 12px; padding: 8px 12px; }
+  #drawerToggle {
+    right: calc(10px + env(safe-area-inset-right));
+    bottom: calc(88px + env(safe-area-inset-bottom));
+    height: 34px;
+    padding: 0 12px;
+    font-size: 12px;
+  }
+}

@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#fbe3f1">
-<title>脆皮捏捏 Pro · 3D ASMR 解压</title>
+<title>咔嚓捏捏铺 · 3D 脆皮解压</title>
 <style>
   :root { --ink:#5b4660; --pill:rgba(255,255,255,.62); --line:rgba(255,255,255,.9); --accent:#ff8fab; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
@@ -107,7 +107,7 @@
 
 <button id="back" class="pillbtn glass">
   <svg class="ico" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
-  <span>全部捏捏</span>
+  <span>捏捏铺</span>
 </button>
 <button id="cleanExit" aria-label="显示按钮"></button>
 <button id="recPill" title="点击停止录制"><span class="dot"></span><span id="recTime">00:00</span> 停止</button>
@@ -128,6 +128,7 @@
 <div id="hintTool"><svg fill="none" stroke="#5b4660" stroke-opacity=".5" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path/></svg><i>👇</i></div>
 
 <div id="topright">
+  <span id="coinHud" class="pillbtn glass" title="解压金币">🪙 <b id="coinHudVal">0</b></span>
   <button id="reset" class="pillbtn glass" title="把这只捏捏恢复成全新的">
     <svg class="ico" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
     <span>重置</span>
@@ -136,6 +137,17 @@
     <svg class="ico" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.8 5.2a9.5 9.5 0 0 1 0 13.6"/></svg>
   </button>
 </div>
+
+<div id="guideBar" class="glass" aria-live="polite">
+  <span id="guideText">按住结霜白桃，听它咔嚓裂开</span>
+  <button id="guideCta" class="guide-cta" style="display:none"></button>
+  <button id="guideDismiss" class="guide-close" aria-label="关闭提示">×</button>
+</div>
+
+<button id="drawerToggle" class="pillbtn glass" title="展开温度、托盘与淋蜡工坊">
+  <svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+  <span>温度/工坊</span>
+</button>
 
 <div id="tools" class="glass">
   <button data-tool="poke" class="on">
@@ -251,10 +263,23 @@
     </div>
   </div>
   <div class="diy-foot">
+    <button id="diySaveRecipe" class="diy-btn secondary">存配方</button>
     <button id="diyDipBtn" class="diy-btn primary">蘸热蜡锅</button>
     <button id="diyChillPlay" class="diy-btn ice">速冻开捏</button>
   </div>
 </aside>
+
+<div id="adModal" class="kacha-modal" aria-hidden="true">
+  <div class="kacha-modal-card glass">
+    <h3 id="adModalTitle">看激励视频，本次配方加金箔</h3>
+    <p id="adModalDesc">自愿观看完成后立即生效，保存配方后重玩保留效果。随时可取消，不扣资源。</p>
+    <div id="adCountdown" class="ad-countdown"></div>
+    <div class="kacha-modal-actions">
+      <button id="adCancelBtn" class="diy-btn secondary">取消</button>
+      <button id="adWatchBtn" class="diy-btn primary">观看领取</button>
+    </div>
+  </div>
+</div>
 
 <div id="bottom">
   <div id="feel" class="seg glass">
@@ -264,7 +289,25 @@
   </div>
 </div>
 <div id="home">
-  <h1>脆皮捏捏 Pro</h1>
+  <div class="kacha-home-top">
+    <div>
+      <h1>咔嚓捏捏铺</h1>
+      <p class="kacha-sub">亲手决定一层脆壳怎么碎 · 首发 8 款验收版</p>
+    </div>
+    <div class="kacha-stats">
+      <span class="pillbtn glass">🪙 <b id="homeCoins">0</b></span>
+      <span class="pillbtn glass">图鉴 <b id="homeCodex">5/8</b></span>
+    </div>
+  </div>
+
+  <div id="dailyTasteCard" class="kacha-panel glass"></div>
+  <div id="myRecipesBar" class="kacha-panel glass"></div>
+
+  <div class="kacha-catalog-bar">
+    <button id="modeLaunchBtn" class="pillbtn glass on">首发 8 款</button>
+    <button id="modeAllBtn" class="pillbtn glass">Web 完整 32 款</button>
+  </div>
+
   <button id="openDiyHome" class="hero-diy">
     <div class="hero-diy-info">
       <h3>DIY 淋蜡脆皮工坊</h3>
@@ -387,6 +430,10 @@ const PRO = {
   asmrOn: true,
   shake: 0,
   allCrushedNotified: false,
+  crackPct: 0,
+  kneadProgress: 0,
+  kneadCompleted: false,
+  paused: false,
   dipAnim: 0,
   lastPeelAt: 0,
   diy: (() => {
@@ -394,6 +441,12 @@ const PRO = {
     catch { return { ...DIY_DEFAULTS }; }
   })(),
 };
+const _progressListeners = new Set();
+function emitProgress(payload) {
+  for (const fn of _progressListeners) {
+    try { fn(payload); } catch {}
+  }
+}
 const _projV = new THREE.Vector3();
 function worldToPan(x, y, z) {
   _projV.set(x, y, z).project(camera);
@@ -1560,7 +1613,7 @@ let last = performance.now();
 let playing = false;
 const _shakeOff = new THREE.Vector3();
 function frame(now) {
-  if (!playing) { last = now; requestAnimationFrame(frame); return; }      // 在首页时不模拟、不渲染
+  if (!playing || PRO.paused) { last = now; requestAnimationFrame(frame); return; }      // 在首页或广告暂停时不模拟、不渲染
   const dt = Math.min((now - last) / 1000, 1 / 30); last = now;
   if (!window.__manual) advance(dt);        // __manual：自动测试时由脚本自己一步步推进，不受浏览器给后台标签页降速的影响
   controls.update(); hintTick(now);
@@ -1597,6 +1650,16 @@ function advance(dt) {
       shell.scale.setScalar(s);
     } else if (shell.scale.x !== 1) {
       shell.scale.setScalar(1);
+    }
+
+    // 非脆壳玩具（如史莱姆、肥皂球等）使用有效揉捏进度，避免套用碎裂率
+    if (!isWax && playing && fingers.length > 0 && activity > 0.035 && !PRO.kneadCompleted) {
+      PRO.kneadProgress = Math.min(100, PRO.kneadProgress + Math.min(28, activity * 52) * dt);
+      updateCrackHud();
+      if (PRO.kneadProgress >= 100 && !PRO.kneadCompleted) {
+        PRO.kneadCompleted = true;
+        emitProgress({ toy: toyName, isWax: false, pct: 100, complete: true, tempMode: PRO.tempMode });
+      }
     }
 
     let deepest = 0;
@@ -2497,9 +2560,20 @@ function peelWaxAt(pt, hitN, dragVel) {
 
 function updateCrackHud() {
   const hud = document.getElementById('crackHud');
-  if (!hud) return;
-  if (!TOYS[toyName]?.wax) { hud.classList.remove('on'); return; }
-  hud.classList.add('on');
+  const isWax = !!TOYS[toyName]?.wax;
+  if (!isWax) {
+    const pct = Math.round(PRO.kneadProgress || 0);
+    if (hud) {
+      hud.classList.add('on');
+      const lbl = document.getElementById('crackLabel');
+      const bar = document.getElementById('crackBarFill');
+      if (lbl) lbl.textContent = pct >= 100 ? '揉捏达成' : `揉捏进度 ${pct}%`;
+      if (bar) bar.style.width = pct + '%';
+    }
+    emitProgress({ toy: toyName, isWax: false, pct, complete: pct >= 100, tempMode: PRO.tempMode });
+    return;
+  }
+  if (hud) hud.classList.add('on');
   let total = 0, broken = 0;
   for (let s = 0; s < WAX.n; s++) {
     const st = waxSt[s*4];
@@ -2508,6 +2582,7 @@ function updateCrackHud() {
     if (st >= 128 || shDet[s] > 0) broken++;
   }
   const pct = total ? Math.round((broken / total) * 100) : 0;
+  PRO.crackPct = pct;
   const lbl = document.getElementById('crackLabel');
   const bar = document.getElementById('crackBarFill');
   if (lbl) lbl.textContent = pct >= 96 ? '全碎达成' : `脆壳碎裂 ${pct}%`;
@@ -2517,6 +2592,7 @@ function updateCrackHud() {
     sfx.allCrushed();
     showToast('整颗脆壳已全碎！点击托盘碎片还能二次捏成渣');
   }
+  emitProgress({ toy: toyName, isWax: true, pct, complete: pct >= 96, tempMode: PRO.tempMode });
 }
 
 function shellUpdate() {
@@ -3998,6 +4074,10 @@ syncDiyToyConfig();
 
 function loadToy(name) {
   const toy = TOYS[name]; toyName = name;
+  PRO.crackPct = 0;
+  PRO.kneadProgress = 0;
+  PRO.kneadCompleted = false;
+  PRO.allCrushedNotified = false;
   sfx.kit = toy.soap ? 'soap' : toy.beads ? 'beads' : 'wax';
   for (const f of fingers) scene.remove(f.mesh);
   fingers.length = 0; touches.clear(); controls.enabled = true;
@@ -4333,7 +4413,67 @@ makeThumbs();
 requestAnimationFrame(frame);
 window.__loaded = true;
 
-window.__nie = { PRO, setTempMode, setTray, openDiyStudio, peelWaxAt, detachShard, shDet, SO, NSO, FIZZ, get volScale() { return volScale; }, stain, knead, colDir, camera, controls, press, q, pos, vel, fingers, get activity() { return activity; }, N, substep, volumeAndGrad, get V0() { return V0; }, loadToy, advance, sfx, waxSt, WAX, shell, YOLK, SL, MCG, sp, sv, slimeStep, slimeSurface, slimeMesh, bondJ, get pairN() { return pairN; } };
+function enterToyById(id, opts = {}) {
+  const targetId = TOYS[id] ? id : 'peach';
+  if (opts.diyRecipe) {
+    Object.assign(PRO.diy, opts.diyRecipe);
+    syncDiyDrawerUi();
+    syncDiyToyConfig();
+  }
+  if (opts.trayKind) setTray(opts.trayKind, true);
+  if (opts.tempMode) setTempMode(opts.tempMode, false);
+  loadToy(targetId);
+  hintStart(TOYS[targetId]);
+  const titleEl = document.getElementById('toyTitle');
+  if (titleEl) titleEl.textContent = opts.title || document.querySelector(`.card[data-toy="${targetId}"]`)?.dataset.name || '爆浆白桃';
+  document.body.classList.add('playing');
+  playing = true;
+  resize();
+  homeCam();
+  if (TOYS[targetId].top) { camera.position.set(0, 4.3, 4.3); controls.target.set(0, 0.25, 0); controls.update(); }
+  if (innerWidth < innerHeight * 0.8 && !TOYS[targetId].fluid) {
+    camera.updateMatrixWorld(true); let e = 0.01; const v = new THREE.Vector3();
+    for (let i = 0; i < N * 3; i += 9) e = Math.max(e, Math.abs(v.set(pos[i], pos[i+1], pos[i+2]).project(camera).x));
+    camera.position.sub(controls.target).multiplyScalar(1 / Math.min(1.2, 0.93 / e)).add(controls.target); controls.update();
+  }
+}
+function selectTool(toolId) {
+  const btn = document.querySelector(`#tools button[data-tool="${toolId}"]`);
+  if (btn && btn.onclick) btn.onclick();
+  else tool = toolId;
+}
+function setPaused(flag) {
+  PRO.paused = !!flag;
+  if (PRO.paused) {
+    for (const f of fingers) scene.remove(f.mesh);
+    fingers.length = 0;
+    touches.clear();
+  } else {
+    last = performance.now();
+  }
+}
+function setDiyRecipe(recipe) {
+  Object.assign(PRO.diy, recipe);
+  saveDiyRecipe();
+  syncDiyDrawerUi();
+  syncDiyToyConfig();
+  if (toyName === 'diy') loadToy('diy');
+}
+function onProgress(fn) {
+  _progressListeners.add(fn);
+  return () => _progressListeners.delete(fn);
+}
+
+window.__nie = {
+  PRO, setTempMode, setTray, openDiyStudio, closeDiyStudio, enterToyById, selectTool, setPaused, setDiyRecipe, onProgress, showToast, recorder,
+  get toyName() { return toyName; },
+  get playing() { return playing; },
+  peelWaxAt, detachShard, shDet, SO, NSO, FIZZ, get volScale() { return volScale; }, stain, knead, colDir, camera, controls, press, q, pos, vel, fingers, get activity() { return activity; }, N, substep, volumeAndGrad, get V0() { return V0; }, loadToy, advance, sfx, waxSt, WAX, shell, YOLK, SL, MCG, sp, sv, slimeStep, slimeSurface, slimeMesh, bondJ, get pairN() { return pairN; }
+};
+if (typeof document !== 'undefined' && document.dispatchEvent && typeof CustomEvent !== 'undefined') {
+  document.dispatchEvent(new CustomEvent('nie-ready'));
+}
 </script>
+<script type="module" src="./js/web-app.js"></script>
 </body>
 </html>
