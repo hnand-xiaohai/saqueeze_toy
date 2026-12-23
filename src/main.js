@@ -22,8 +22,21 @@ function main() {
 
   const engine = bootEngine();
 
+  function calcSafe(winInfo) {
+    const sa = winInfo && winInfo.safeArea;
+    if (!sa) return { top: 0, right: 0, bottom: 0, left: 0 };
+    const sw = winInfo.screenWidth || winInfo.windowWidth;
+    const sh = winInfo.screenHeight || winInfo.windowHeight;
+    return {
+      top: Math.max(0, Math.round(sa.top || 0)),
+      left: Math.max(0, Math.round(sa.left || 0)),
+      right: Math.max(0, Math.round(sw - (sa.right ?? sw))),
+      bottom: Math.max(0, Math.round(sh - (sa.bottom ?? sh))),
+    };
+  }
+
   const menu = wxPlatform.getMenuButtonRect();
-  const safeBottom = info.safeArea ? Math.max(0, (info.screenHeight || info.windowHeight) - info.safeArea.bottom) : 0;
+  const safe = calcSafe(info);
   const launchQuery = wxPlatform.getLaunchQuery();
   const rewardedAd = wxPlatform.createRewardedAd(typeof __WX_AD_UNIT_GOLD__ !== 'undefined' ? __WX_AD_UNIT_GOLD__ : '');
 
@@ -34,7 +47,7 @@ function main() {
     engine,
     dpr: info.pixelRatio,
     menu,
-    safeBottom,
+    safe,
     wxPlatform,
     launchQuery,
     rewardedAd,
@@ -65,9 +78,9 @@ function main() {
     onResize: () => {
       const next = wxPlatform.getWindowInfo();
       const nextMenu = wxPlatform.getMenuButtonRect();
-      const nextSafeBottom = next.safeArea ? Math.max(0, (next.screenHeight || next.windowHeight) - next.safeArea.bottom) : 0;
+      const nextSafe = calcSafe(next);
       resize(next.windowWidth, next.windowHeight, next.pixelRatio);
-      ui.onResize?.(next.windowWidth, next.windowHeight, next.pixelRatio, nextMenu, nextSafeBottom);
+      ui.onResize?.(next.windowWidth, next.windowHeight, next.pixelRatio, nextMenu, nextSafe);
     },
   });
 

@@ -61,6 +61,7 @@ const previewHtml = `<!doctype html>
 </head>
 <body>
 <div id="shell">
+  <div id="safeProbe" style="position:fixed;inset:0;pointer-events:none;visibility:hidden;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);"></div>
   <div id="wxCapsule"><span>•••</span><span class="sep"></span><span>◎</span></div>
 </div>
 <div id="simToast"></div>
@@ -92,6 +93,16 @@ const previewHtml = `<!doctype html>
   function rectSize() {
     const r = shell.getBoundingClientRect();
     return { w: Math.max(200, Math.round(r.width)), h: Math.max(300, Math.round(r.height)) };
+  }
+  function getSafeInsets(w, h) {
+    const p = document.getElementById('safeProbe');
+    if (!p) return { top: 0, right: 0, bottom: 0, left: 0 };
+    const cs = getComputedStyle(p);
+    const top = Math.round(parseFloat(cs.paddingTop) || 0);
+    const right = Math.round(parseFloat(cs.paddingRight) || 0);
+    const bottom = Math.round(parseFloat(cs.paddingBottom) || 0);
+    const left = Math.round(parseFloat(cs.paddingLeft) || 0);
+    return { top, right, bottom, left };
   }
   function getCapsuleRect() {
     const cap = document.getElementById('wxCapsule');
@@ -164,7 +175,15 @@ const previewHtml = `<!doctype html>
     createImage() { return new Image(); },
     getWindowInfo() {
       const { w, h } = rectSize();
-      return { windowWidth: w, windowHeight: h, screenHeight: h, pixelRatio: Math.min(window.devicePixelRatio || 2, 2), safeArea: { top: 0, bottom: h } };
+      const si = getSafeInsets(w, h);
+      return {
+        windowWidth: w,
+        windowHeight: h,
+        screenWidth: w,
+        screenHeight: h,
+        pixelRatio: Math.min(window.devicePixelRatio || 2, 2),
+        safeArea: { top: si.top, left: si.left, right: w - si.right, bottom: h - si.bottom, width: w - si.left - si.right, height: h - si.top - si.bottom },
+      };
     },
     getSystemInfoSync() { return this.getWindowInfo(); },
     getMenuButtonBoundingClientRect() {

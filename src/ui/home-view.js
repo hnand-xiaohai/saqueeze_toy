@@ -31,7 +31,7 @@ const TOY_TAG = {
 
 export function drawHomeView(ctx) {
   const {
-    g, W, H, topY, topH, rightSafe, botPad, theme, state,
+    g, W, H, topY, topH, safeLeft = 14, safeRight = 14, rightSafe, botPad, theme, state,
     saveStore, launchToys, thumbs, addHit, pressedId, actions,
   } = ctx;
 
@@ -63,8 +63,10 @@ export function drawHomeView(ctx) {
   g.rect(0, contentTop, W, contentBottomLimit - contentTop);
   g.clip();
 
-  const pad = 14, cw = W - pad * 2;
+  const pad = safeLeft, cw = W - safeLeft - safeRight;
   let y = contentTop + 8 - state.scrollY;
+  ctx._clipTop = contentTop;
+  ctx._clipBot = contentBottomLimit;
 
   if (state.homeTab === 'shop') {
     y = drawShopTab(ctx, pad, cw, y);
@@ -85,26 +87,27 @@ export function drawHomeView(ctx) {
   g.fillStyle = topGrad;
   g.fillRect(0, 0, W, headerH + 6);
 
-  drawText(g, state.title, 16, topY + topH / 2, 20, theme.ink, 'left', '900');
+  drawText(g, state.title, safeLeft + 2, topY + topH / 2, 20, theme.ink, 'left', '900');
 
-  // 金币胶囊（位于微信胶囊左侧）
+  // 金币胶囊（位于微信胶囊/右侧安全区左侧）
   const coinW = 82;
   const coinX = W - rightSafe - coinW;
   drawPill(g, coinX, topY, coinW, topH, theme.card, theme.cardBorder, theme.shadow);
   drawCoinIcon(g, coinX + 16, topY + topH / 2, 9.5);
   drawText(g, String(saveStore.data.coins), coinX + 50, topY + topH / 2 + 0.5, 13, theme.ink, 'center', '800');
 
-  // ── 4. 商业化底部三标签导航栏（捏捏柜 / 我的配方 / 图鉴设置） ──
-  drawCard(g, 12, tabBarY, W - 24, tabBarH, 24, theme);
+  // ── 4. 商业化底部三标签导航栏（避让左右安全区与底部 Home 条） ──
+  const barX = safeLeft, barW = W - safeLeft - safeRight;
+  drawCard(g, barX, tabBarY, barW, tabBarH, 24, theme);
   const tabs = [
     ['shop', 'shop', '捏捏柜'],
     ['recipes', 'recipe', '我的配方'],
     ['codex', 'codex', '图鉴设置'],
   ];
-  const tw = (W - 36) / tabs.length;
+  const tw = (barW - 12) / tabs.length;
   for (let i = 0; i < tabs.length; i++) {
     const [id, icon, label] = tabs[i];
-    const tx = 18 + i * tw;
+    const tx = barX + 6 + i * tw;
     const on = state.homeTab === id;
     if (on) {
       drawPill(g, tx + 6, tabBarY + 7, tw - 12, tabBarH - 14, theme.soft);
@@ -190,6 +193,8 @@ function drawShopTab(ctx, pad, cw, y) {
     const col = i % cols, row = (i / cols) | 0;
     const cx = pad + col * (cardW + gap);
     const cy = y + row * (cardH + gap);
+    // 视口剔除：屏幕外的卡片直接跳过绘制，确保滚动满帧 60fps
+    if (cy + cardH < ctx._clipTop - 20 || cy > ctx._clipBot + 20) continue;
     const unlocked = saveStore.isToyUnlocked(t.id);
 
     drawCard(g, cx, cy, cardW, cardH, 20, theme);

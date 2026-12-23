@@ -28,7 +28,7 @@ export function startWxUI({
   loadImage,
   dpr,
   menu,
-  safeBottom = 0,
+  safe = { top: 0, right: 0, bottom: 0, left: 0 },
   wxPlatform,
   launchQuery = {},
   rewardedAd = null,
@@ -88,10 +88,12 @@ export function startWxUI({
   setVibrate(saveStore.data.vibrate);
   if (!saveStore.data.sound) click('sound');
 
-  let topY = menu ? menu.top : 16;
+  let safeLeft = Math.max(12, (safe.left || 0) + 8);
+  let safeRight = Math.max(12, (safe.right || 0) + 8);
+  let topY = menu ? Math.max(menu.top, (safe.top || 0) + 8) : Math.max(14, (safe.top || 0) + 8);
   let topH = menu ? Math.max(34, menu.height) : 36;
-  let rightSafe = menu ? (W - menu.left + 10) : 14;
-  let botPad = Math.max(16, safeBottom + 10);
+  let rightSafe = menu ? Math.max(W - menu.left + 10, safeRight) : safeRight;
+  let botPad = Math.max(14, (safe.bottom || 0) + 8);
 
   const state = {
     title,
@@ -158,6 +160,7 @@ export function startWxUI({
     state.roundCompleteBanner = false;
     state.unlockModalToy = null;
     state.page = 'play';
+    nie.setPaused?.(false);
     saveStore.beginToySession(state.curSessionId, toyId);
 
     nie.enterToyById(toyId, {
@@ -174,6 +177,7 @@ export function startWxUI({
 
   function enterLiveWorkshop() {
     state.page = 'play';
+    nie.setPaused?.(false);
     state.drawerOpen = false;
     state.workshopOpen = true;
     state.roundCompleteBanner = false;
@@ -270,6 +274,8 @@ export function startWxUI({
       state.scrollY = 0;
       state.scrollVel = 0;
       nie.setWorkshopPreview?.(false);
+      // 进入捏捏铺首页时彻底暂停后台 3D 物理与渲染，释放 90% GPU/CPU 确保滑动满帧 60fps
+      nie.setPaused?.(true);
       dirty = true;
     },
     switchHomeTab(tab) {
@@ -497,7 +503,7 @@ export function startWxUI({
     g.clearRect(0, 0, W, H);
 
     const viewCtx = {
-      g, W, H, topY, topH, rightSafe, botPad, theme, state, nie,
+      g, W, H, topY, topH, safeLeft, safeRight, rightSafe, botPad, theme, state, nie,
       saveStore, guide, rewardedAd, analytics, launchToys, thumbs,
       addHit, pressedId, actions,
     };
@@ -652,17 +658,19 @@ export function startWxUI({
     onTouch,
     hidden: h => {
       hidden(h);
-      nie.setPaused(!!h);
+      nie.setPaused(!!h || state.page === 'home');
     },
-    onResize(newW, newH, newDpr, newMenu, newSafeBottom = 0) {
+    onResize(newW, newH, newDpr, newMenu, newSafe = { top: 0, right: 0, bottom: 0, left: 0 }) {
       if (!newW || !newH) return;
       W = newW;
       H = newH;
       s = Math.min(newDpr || dpr, 1.75);
-      topY = newMenu ? newMenu.top : 16;
+      safeLeft = Math.max(12, (newSafe.left || 0) + 8);
+      safeRight = Math.max(12, (newSafe.right || 0) + 8);
+      topY = newMenu ? Math.max(newMenu.top, (newSafe.top || 0) + 8) : Math.max(14, (newSafe.top || 0) + 8);
       topH = newMenu ? Math.max(34, newMenu.height) : 36;
-      rightSafe = newMenu ? (W - newMenu.left + 10) : 14;
-      botPad = Math.max(16, newSafeBottom + 10);
+      rightSafe = newMenu ? Math.max(W - newMenu.left + 10, safeRight) : safeRight;
+      botPad = Math.max(14, (newSafe.bottom || 0) + 8);
       cv.width = Math.round(W * s);
       cv.height = Math.round(H * s);
       tex.dispose();

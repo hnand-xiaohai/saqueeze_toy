@@ -27,19 +27,19 @@ const TRAY_CYCLE = ['ceramic', 'wood', 'silicone'];
 
 export function drawPlayStage(ctx) {
   const {
-    g, W, H, topY, topH, rightSafe, botPad, theme, state, nie,
+    g, W, H, topY, topH, safeLeft = 14, safeRight = 14, rightSafe, botPad, theme, state, nie,
     saveStore, guide, rewardedAd, analytics, addHit, pressedId,
     actions,
   } = ctx;
 
   const isLand = W > H;
 
-  // ── 1. 顶栏（横屏单行舒展排布；竖屏双行避让微信胶囊） ──
+  // ── 1. 顶栏（精准避让 iPhone 灵动岛与微信右上角胶囊） ──
   const backW = 86;
-  drawPill(g, 14, topY, backW, topH, theme.card, theme.cardBorder, theme.shadow);
-  drawIcon(g, 'shop', 31, topY + topH / 2, 16, theme.accent);
-  drawText(g, '捏捏铺', 64, topY + topH / 2 + 0.5, 13, theme.ink, 'center', '800');
-  addHit('play_back', 14, topY, backW, topH, actions.goHome);
+  drawPill(g, safeLeft, topY, backW, topH, theme.card, theme.cardBorder, theme.shadow);
+  drawIcon(g, 'shop', safeLeft + 17, topY + topH / 2, 16, theme.accent);
+  drawText(g, '捏捏铺', safeLeft + 50, topY + topH / 2 + 0.5, 13, theme.ink, 'center', '800');
+  addHit('play_back', safeLeft, topY, backW, topH, actions.goHome);
 
   const soundW = topH;
   const soundX = W - rightSafe - soundW;
@@ -126,8 +126,8 @@ export function drawPlayStage(ctx) {
     const railW = 62, btnH = 54, railH = btnH * 4 + 16;
     const railY = Math.max(topY + topH + 12, (H - railH) / 2);
 
-    // 左侧：戳 / 捏 / 压 / 剥
-    drawCard(g, 14, railY, railW, railH, 22, theme);
+    // 左侧：戳 / 捏 / 压 / 剥（完整避让左侧灵动岛 safeLeft）
+    drawCard(g, safeLeft, railY, railW, railH, 22, theme);
     for (let i = 0; i < TOOLS.length; i++) {
       const [id, label] = TOOLS[i];
       const by = railY + 8 + i * btnH;
@@ -135,18 +135,18 @@ export function drawPlayStage(ctx) {
       const hitId = `tool_${id}`;
       const isPressed = pressedId === hitId;
       if (on) {
-        drawJellyButton(g, 20, by + 2, railW - 12, btnH - 6, 15, {
+        drawJellyButton(g, safeLeft + 6, by + 2, railW - 12, btnH - 6, 15, {
           topColor: theme.accentLight, botColor: theme.accent, lipColor: theme.accentDark, pressed: isPressed,
         });
       }
       const fg = on ? '#fff' : theme.ink;
-      drawIcon(g, id, 14 + railW / 2, by + 20, 19, fg);
-      drawText(g, label, 14 + railW / 2, by + 40, 11, fg, 'center', '800');
-      addHit(hitId, 14, by, railW, btnH, () => actions.selectTool(id));
+      drawIcon(g, id, safeLeft + railW / 2, by + 20, 19, fg);
+      drawText(g, label, safeLeft + railW / 2, by + 40, 11, fg, 'center', '800');
+      addHit(hitId, safeLeft, by, railW, btnH, () => actions.selectTool(id));
     }
 
-    // 右侧：复原 / 托盘 / 工坊 / 分享
-    const rx = W - 14 - railW;
+    // 右侧：复原 / 托盘 / 工坊 / 分享（完整避让右侧安全区 safeRight）
+    const rx = W - safeRight - railW;
     drawCard(g, rx, railY, railW, railH, 22, theme);
     const rightItems = [
       { id: 'play_reset', icon: 'reset', label: '复原', fn: actions.resetToy },
@@ -163,8 +163,8 @@ export function drawPlayStage(ctx) {
       addHit(it.id, rx, by, railW, btnH, it.fn);
     }
 
-    // 横屏底部轻引导或全碎条
-    const footY = H - 54;
+    // 横屏底部轻引导或全碎条（避让底部 Home 条）
+    const footY = H - Math.max(12, botPad) - 44;
     if (state.roundCompleteBanner) {
       const bw = Math.min(W - 180, 340), bh = 44, bx = (W - bw) / 2;
       drawCard(g, bx, footY, bw, bh, 22, theme, 'rgba(255,252,245,0.96)');
@@ -306,10 +306,10 @@ export function drawPlayStage(ctx) {
 
 // ── 实时 3D 半屏淋蜡工坊（下半屏调配方，上半屏实时看 3D 变化） ──
 function drawLiveWorkshopSheet(ctx) {
-  const { g, W, H, botPad, theme, state, saveStore, rewardedAd, addHit, pressedId, actions } = ctx;
+  const { g, W, H, safeRight = 14, botPad, theme, state, saveStore, rewardedAd, addHit, pressedId, actions } = ctx;
   const draft = state.draft;
   const isLand = W > H;
-  const panelW = isLand ? Math.min(320, Math.round(W * 0.44)) : W;
+  const panelW = isLand ? Math.min(340, Math.round(W * 0.44)) : W;
   const panelX = isLand ? W - panelW : 0;
   const sheetH = isLand ? H : Math.min(Math.round(H * 0.54), 392);
   const sy = isLand ? 0 : H - sheetH;
@@ -318,12 +318,14 @@ function drawLiveWorkshopSheet(ctx) {
   g.fillStyle = 'rgba(255,252,255,0.97)';
   g.fill();
 
-  drawText(g, 'DIY 淋蜡工坊', panelX + 18, sy + 28, 15, theme.ink, 'left', '900');
-  drawPill(g, panelX + panelW - 68, sy + 15, 54, 26, theme.soft);
-  drawText(g, '完成', panelX + panelW - 41, sy + 28, 12, theme.accent, 'center', '800');
-  addHit('ws_close', panelX + panelW - 68, sy + 15, 54, 26, actions.closeWorkshop);
+  const padL = panelX + 16;
+  const padR = isLand ? Math.max(16, safeRight) : 16;
+  drawText(g, 'DIY 淋蜡工坊', padL, sy + 28, 15, theme.ink, 'left', '900');
+  drawPill(g, panelX + panelW - padR - 54, sy + 15, 54, 26, theme.soft);
+  drawText(g, '完成', panelX + panelW - padR - 27, sy + 28, 12, theme.accent, 'center', '800');
+  addHit('ws_close', panelX + panelW - padR - 54, sy + 15, 54, 26, actions.closeWorkshop);
 
-  const pad = panelX + 16, cw = panelW - 32;
+  const pad = padL, cw = panelW - 16 - padR;
   let y = sy + 50;
 
   const drawSegment = (label, opts, curVal, onPick) => {
