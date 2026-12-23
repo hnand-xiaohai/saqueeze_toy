@@ -11,6 +11,7 @@ import {
   peachShape, peachShellGrad, makePeachTex,
   DIY_DEFAULTS, makeCustomClayTex
 } from './tray-and-toys.js';
+import { createWorkbenchEnvironment } from './workbench-scene.js';
 
 export function bootEngine() {
 
@@ -145,6 +146,7 @@ key.shadow.bias = -0.0004; key.shadow.normalBias = 0.03; key.shadow.radius = 5;
 scene.add(key);
 const rim = new THREE.DirectionalLight(0xd9c8ff, 0.95); rim.position.set(3, 2, -3); scene.add(rim);
 const hemi = new THREE.HemisphereLight(0xfff8f4, 0xd8c6e8, 0.36); scene.add(hemi);
+const workbench = createWorkbenchEnvironment(scene);
 
 // 托盘（支持陶瓷盘 / 胡桃木板 / 硅胶垫材质与声学切换）
 const plate = new THREE.Mesh(
@@ -3878,6 +3880,7 @@ function setTempMode(mode, withFeedback = true) {
   PRO.tempC = mode === 'chilled' ? -4 : mode === 'warm' ? 36 : 22;
   sfx.setTempNorm(tempNorm());
   applyShellTempLook();
+  workbench.setTempAtmosphere(mode);
   updateTempUi();
   if (withFeedback) {
     if (mode === 'chilled') {
@@ -4104,7 +4107,7 @@ function setQuality(tier) {
 }
 
 window.__nie = {
-  PRO, setTempMode, setTray, openDiyStudio, closeDiyStudio, enterToyById, selectTool, setPaused, setDiyRecipe, onProgress, onTactile, setWorkshopPreview, triggerDipAnim, setQuality, showToast, recorder,
+  PRO, setTempMode, setTray, openDiyStudio, closeDiyStudio, enterToyById, selectTool, setPaused, setDiyRecipe, onProgress, onTactile, setWorkshopPreview, triggerDipAnim, setQuality, setWorkbenchTheme: id => workbench.setTheme(id), showToast, recorder,
   get toyName() { return toyName; },
   get playing() { return playing; },
   peelWaxAt, detachShard, shDet, SO, NSO, FIZZ, get volScale() { return volScale; }, stain, knead, colDir, camera, controls, press, q, pos, vel, fingers, get activity() { return activity; }, N, substep, volumeAndGrad, get V0() { return V0; }, loadToy, advance, sfx, waxSt, WAX, shell, YOLK, SL, MCG, sp, sv, slimeStep, slimeSurface, slimeMesh, bondJ, get pairN() { return pairN; }

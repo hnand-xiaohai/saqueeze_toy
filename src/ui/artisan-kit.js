@@ -209,76 +209,43 @@ export function drawCoinIcon(g, cx, cy, r) {
   g.restore();
 }
 
-// 原创可爱手绘小动物顾客头像（蜜桃兔兔 / 奶糖小熊 / 抹茶柴犬 / 布丁橘猫 / 云朵绵羊）
-export function drawCustomerAvatar(g, customer, cx, cy, r, happy = false) {
-  const pal = customer?.palette || { fur: '#fff6f2', ear: '#f9b7c4', cheek: '#ff96aa', scarf: '#eb6b7f' };
-  const id = customer?.id || 'bunny';
+// 手绘小动物顾客头像：优先使用高清手绘插画精灵图（customers.jpg 2x2），未加载完时回退矢量绘
+const CUSTOMER_QUAD = {
+  bunny: [0, 0],
+  bear:  [1, 0],
+  shiba: [0, 1],
+  cat:   [1, 1],
+  sheep: [0, 0],
+};
 
+export function drawCustomerAvatar(g, customer, cx, cy, r, happy = false, sheetImg = null) {
+  const id = customer?.id || 'bunny';
+  if (sheetImg && sheetImg.width > 0) {
+    const [qx, qy] = CUSTOMER_QUAD[id] || [0, 0];
+    const hw = sheetImg.width / 2, hh = sheetImg.height / 2;
+    g.save();
+    g.beginPath(); g.arc(cx, cy, r + 2, 0, Math.PI * 2);
+    g.fillStyle = happy ? '#f0a52b' : '#fffaf2'; g.fill();
+    g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2);
+    g.clip();
+    g.drawImage(sheetImg, qx * hw + hw * 0.06, qy * hh + hh * 0.06, hw * 0.88, hh * 0.88, cx - r, cy - r, r * 2, r * 2);
+    g.restore();
+    g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2);
+    g.strokeStyle = happy ? '#e26d5a' : '#d9bfa5'; g.lineWidth = 2; g.stroke();
+    return;
+  }
+
+  const pal = customer?.palette || { fur: '#fff6f2', ear: '#f9b7c4', cheek: '#ff96aa', scarf: '#eb6b7f' };
   g.save();
-  // 背景圆盘
   g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2);
   g.fillStyle = '#fff3e8'; g.fill();
   g.strokeStyle = '#ebd4be'; g.lineWidth = 1.5; g.stroke();
-
   g.translate(cx, cy + r * 0.08);
   const k = r / 26;
   g.scale(k, k);
-
-  // 耳朵
-  if (id === 'bunny') {
-    for (const sx of [-1, 1]) {
-      g.beginPath(); g.ellipse(sx * 7, -18, 4.2, 10, sx * 0.12, 0, Math.PI * 2);
-      g.fillStyle = pal.fur; g.fill(); g.strokeStyle = '#5c3d31'; g.lineWidth = 1.4; g.stroke();
-      g.beginPath(); g.ellipse(sx * 7, -17, 2.2, 6.2, sx * 0.12, 0, Math.PI * 2);
-      g.fillStyle = pal.ear; g.fill();
-    }
-  } else if (id === 'cat' || id === 'shiba') {
-    for (const sx of [-1, 1]) {
-      g.beginPath();
-      g.moveTo(sx * 12, -6); g.lineTo(sx * 14, -19); g.lineTo(sx * 3, -12); g.closePath();
-      g.fillStyle = pal.fur; g.fill(); g.strokeStyle = '#5c3d31'; g.lineWidth = 1.4; g.stroke();
-    }
-  } else {
-    for (const sx of [-1, 1]) {
-      g.beginPath(); g.arc(sx * 11, -11, 5.5, 0, Math.PI * 2);
-      g.fillStyle = pal.fur; g.fill(); g.strokeStyle = '#5c3d31'; g.lineWidth = 1.4; g.stroke();
-      g.beginPath(); g.arc(sx * 11, -11, 2.8, 0, Math.PI * 2);
-      g.fillStyle = pal.ear; g.fill();
-    }
-  }
-
-  // 小圆脸
   g.beginPath(); g.ellipse(0, 0, 14.5, 13, 0, 0, Math.PI * 2);
   g.fillStyle = pal.fur; g.fill();
   g.strokeStyle = '#5c3d31'; g.lineWidth = 1.5; g.stroke();
-
-  // 围巾领结
-  g.beginPath(); g.roundRect(-10, 9.5, 20, 6, 3);
-  g.fillStyle = pal.scarf; g.fill();
-
-  // 腮红
-  g.fillStyle = pal.cheek;
-  g.globalAlpha = 0.55;
-  g.beginPath(); g.ellipse(-8.5, 2.5, 3, 2, 0, 0, Math.PI * 2); g.fill();
-  g.beginPath(); g.ellipse(8.5, 2.5, 3, 2, 0, 0, Math.PI * 2); g.fill();
-  g.globalAlpha = 1;
-
-  // 眼睛（开心弯眼 vs 期待圆眼）
-  g.strokeStyle = '#4d3326'; g.fillStyle = '#4d3326'; g.lineWidth = 1.8; g.lineCap = 'round';
-  if (happy) {
-    for (const sx of [-1, 1]) {
-      g.beginPath(); g.arc(sx * 5.2, -1, 2.6, Math.PI * 1.1, Math.PI * 1.9); g.stroke();
-    }
-  } else {
-    for (const sx of [-1, 1]) {
-      g.beginPath(); g.arc(sx * 5.2, -1.5, 2, 0, Math.PI * 2); g.fill();
-    }
-  }
-  // 小嘴
-  g.beginPath();
-  g.moveTo(-2.5, 2.5); g.quadraticCurveTo(0, 5.2, 2.5, 2.5);
-  g.stroke();
-
   g.restore();
 }
 

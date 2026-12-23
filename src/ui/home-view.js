@@ -1,12 +1,11 @@
-// 《咔嚓捏捏铺》原创「治愈手作小店」柜台首页三标签视图
-// 标志性条纹遮阳棚 + 顾客订单纸票 + 今日试吃蜡封印章 + 首发 8 款展柜 + 手作配方簿 + 小店装潢
+// 《咔嚓捏捏铺》原创手绘治愈小店实景主界面
+// 全屏手绘甜品工坊场景（shop-bg.jpg）+ 柜台前手绘小动物顾客对话气泡 + 底部实木工位入口
+// 玻璃展柜（8款）、手作配方簿、小店设置以精致居中小店抽屉卡片弹出，彻底告别大白块表单风。
 import {
   ARTISAN_THEMES,
   rrect,
   drawText,
   drawArtisanCard,
-  drawAwning,
-  drawOrderTicket,
   drawCraftButton,
   drawPill,
   drawCoinIcon,
@@ -27,81 +26,168 @@ const TOY_TAG = {
   soap: '捏碎皂球',
 };
 
+function drawCoverImage(g, img, W, H) {
+  const ir = img.width / img.height;
+  const cr = W / H;
+  let sw = img.width, sh = img.height, sx = 0, sy = 0;
+  if (cr > ir) {
+    sh = img.width / cr;
+    sy = (img.height - sh) * 0.55;
+  } else {
+    sw = img.height * cr;
+    sx = (img.width - sw) * 0.5;
+  }
+  g.drawImage(img, sx, sy, sw, sh, 0, 0, W, H);
+}
+
 export function drawHomeView(ctx) {
   const {
     g, W, H, topY, topH, safeLeft, safeRight, rightSafe, botPad, theme, state,
-    saveStore, launchToys, thumbs, addHit, pressedId, actions,
+    saveStore, art, addHit, pressedId, actions,
   } = ctx;
 
-  // 1. 温暖燕麦奶油背景
-  const bg = g.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, theme.bg[0]);
-  bg.addColorStop(0.55, theme.bg[1]);
-  bg.addColorStop(1, theme.bg[2]);
-  g.fillStyle = bg;
-  g.fillRect(0, 0, W, H);
+  // ── 1. 全屏手绘治愈小店背景（shop-bg.jpg） ──
+  if (art.shopBg && art.shopBg.width > 0) {
+    drawCoverImage(g, art.shopBg, W, H);
+    // 顶部与底部轻微柔光遮罩，保证招牌和按钮文字极高可读性
+    const topShade = g.createLinearGradient(0, 0, 0, topY + topH + 34);
+    topShade.addColorStop(0, 'rgba(54,32,20,0.30)');
+    topShade.addColorStop(1, 'rgba(54,32,20,0)');
+    g.fillStyle = topShade;
+    g.fillRect(0, 0, W, topY + topH + 34);
 
-  const headerH = topY + topH + 22;
-  const tabBarH = 62;
-  const tabBarY = H - botPad - tabBarH;
-  const contentTop = headerH;
-  const contentBottomLimit = tabBarY - 8;
-
-  // ── 2. 滚动内容区 ──
-  g.save();
-  g.beginPath();
-  g.rect(0, contentTop, W, contentBottomLimit - contentTop);
-  g.clip();
-
-  const pad = safeLeft, cw = W - safeLeft - safeRight;
-  let y = contentTop + 10 - state.scrollY;
-  ctx._clipTop = contentTop;
-  ctx._clipBot = contentBottomLimit;
-
-  if (state.homeTab === 'counter') {
-    y = drawCounterTab(ctx, pad, cw, y);
-  } else if (state.homeTab === 'recipes') {
-    y = drawRecipesTab(ctx, pad, cw, y);
+    const botShade = g.createLinearGradient(0, H - 120, 0, H);
+    botShade.addColorStop(0, 'rgba(54,32,20,0)');
+    botShade.addColorStop(1, 'rgba(54,32,20,0.34)');
+    g.fillStyle = botShade;
+    g.fillRect(0, H - 120, W, 120);
   } else {
-    y = drawStudioTab(ctx, pad, cw, y);
+    const bg = g.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, theme.bg[0]);
+    bg.addColorStop(1, theme.bg[2]);
+    g.fillStyle = bg;
+    g.fillRect(0, 0, W, H);
   }
 
-  state.maxScroll = Math.max(0, (y + state.scrollY + 24) - contentBottomLimit);
-  g.restore();
-
-  // ── 3. 顶部小店条纹遮阳棚与招牌栏 ──
-  drawAwning(g, 0, 0, W, topY + topH + 8, theme);
-
+  // ── 2. 顶部悬浮木质小店招牌 + 金币 + 设置 ──
   const lv = getShopLevel(saveStore.data.squeezeRounds || 0);
-  drawPill(g, safeLeft, topY, 152, topH, theme.ticket, theme.cardBorder, theme.shadow);
-  drawText(g, state.title, safeLeft + 54, topY + topH / 2 + 0.5, 14, theme.ink, 'center', '900');
-  drawPill(g, safeLeft + 98, topY + 6, 48, topH - 12, theme.soft);
-  drawText(g, `Lv.${lv.level}`, safeLeft + 122, topY + topH / 2 + 0.5, 10, theme.accent, 'center', '800');
+  drawPill(g, safeLeft, topY, 162, topH, theme.ticket, '#d9bfa5', 'rgba(60,34,18,0.22)');
+  drawText(g, state.title, safeLeft + 56, topY + topH / 2 + 0.5, 14, theme.ink, 'center', '900');
+  drawPill(g, safeLeft + 102, topY + 6, 52, topH - 12, theme.soft);
+  drawText(g, `Lv.${lv.level}`, safeLeft + 128, topY + topH / 2 + 0.5, 10, theme.accent, 'center', '800');
+
+  const setW = topH;
+  const setX = W - rightSafe - setW;
+  drawPill(g, setX, topY, setW, topH, theme.ticket, '#d9bfa5', 'rgba(60,34,18,0.22)');
+  drawIcon(g, 'studio', setX + setW / 2, topY + topH / 2, 16, theme.ink);
+  addHit('open_studio', setX, topY, setW, topH, () => actions.switchHomeTab(state.homeTab === 'studio' ? 'counter' : 'studio'));
 
   const coinW = 82;
-  const coinX = W - rightSafe - coinW;
-  drawPill(g, coinX, topY, coinW, topH, theme.ticket, theme.cardBorder, theme.shadow);
+  const coinX = setX - coinW - 8;
+  drawPill(g, coinX, topY, coinW, topH, theme.ticket, '#d9bfa5', 'rgba(60,34,18,0.22)');
   drawCoinIcon(g, coinX + 16, topY + topH / 2, 9.5);
   drawText(g, String(saveStore.data.coins), coinX + 50, topY + topH / 2 + 0.5, 13, theme.ink, 'center', '800');
 
-  // ── 4. 底部三标签导航栏（柜台营业 / 手作配方 / 小店装潢） ──
-  const barX = safeLeft, barW = W - safeLeft - safeRight;
-  drawArtisanCard(g, barX, tabBarY, barW, tabBarH, 24, theme, theme.ticket);
-  const tabs = [
-    ['counter', 'shop', '柜台营业'],
-    ['recipes', 'recipe', '手作配方'],
-    ['studio', 'studio', '小店装潢'],
+  // ── 3. 主场景柜台中央：手绘小动物顾客 + 漫画点单气泡（绝不拉伸成大白条！） ──
+  const isLand = W > H;
+  const dockH = 62;
+  const dockY = H - botPad - dockH;
+
+  if (state.homeTab === 'counter') {
+    const ord = getCurrentOrder(saveStore.data.squeezeRounds || 0);
+    const daily = getDailyTaste();
+    const st = saveStore.getWeekStampStatus();
+
+    const cardW = Math.min(isLand ? 420 : W - safeLeft - safeRight - 8, 396);
+    const cardH = isLand ? 164 : 210;
+    const cardX = (W - cardW) / 2;
+    const cardY = isLand
+      ? Math.max(topY + topH + 16, (dockY + topY + topH - cardH) / 2)
+      : Math.max(topY + topH + 34, H * 0.34);
+
+    // 顾客立在卡片上方/左侧，营造「站在木柜台对面点单」的真实游戏感
+    if (isLand) {
+      drawArtisanCard(g, cardX, cardY, cardW, cardH, 24, theme, 'rgba(255,252,247,0.94)');
+      drawCustomerAvatar(g, ord.customer, cardX + 54, cardY + 64, 38, false, art.customerSheet);
+      drawPill(g, cardX + 20, cardY + 110, 68, 22, theme.soft);
+      drawText(g, ord.customer.name, cardX + 54, cardY + 121, 10, theme.accent, 'center', '800');
+
+      const tx = cardX + 108;
+      drawPill(g, tx, cardY + 16, 86, 20, theme.soft);
+      drawText(g, `订单 #${String(ord.orderNo).padStart(2, '0')}`, tx + 43, cardY + 26, 10, theme.accent, 'center', '800');
+      drawText(g, '+10 金币', cardX + cardW - 18, cardY + 26, 11, theme.secondary, 'right', '800');
+
+      drawText(g, ord.title, tx, cardY + 54, 16, theme.ink, 'left', '900');
+      drawText(g, ord.speech.slice(0, 17) + (ord.speech.length > 17 ? '…' : ''), tx, cardY + 78, 11, theme.sub, 'left', '600');
+
+      drawCraftButton(g, tx, cardY + 104, cardW - 126, 40, 20, {
+        topColor: theme.accentLight, botColor: theme.accent, lipColor: theme.accentDark,
+        text: '接待点单 · 开始捏', fontSize: 13, pressed: pressedId === 'accept_order',
+      });
+      addHit('accept_order', tx, cardY + 104, cardW - 126, 44, () => actions.startOrder(ord));
+    } else {
+      // 竖屏：大号手绘小动物立在柜台卡片顶部，超治愈！
+      drawArtisanCard(g, cardX, cardY + 28, cardW, cardH - 28, 24, theme, 'rgba(255,252,247,0.95)');
+      drawCustomerAvatar(g, ord.customer, W / 2, cardY + 24, 42, false, art.customerSheet);
+
+      drawPill(g, cardX + 16, cardY + 42, 74, 20, theme.soft);
+      drawText(g, `订单 #${String(ord.orderNo).padStart(2, '0')}`, cardX + 53, cardY + 52, 10, theme.accent, 'center', '800');
+      drawText(g, '+10 金币', cardX + cardW - 16, cardY + 52, 11, theme.secondary, 'right', '800');
+
+      drawText(g, `${ord.customer.name} · ${ord.title}`, W / 2, cardY + 84, 16, theme.ink, 'center', '900');
+      drawText(g, `“${ord.speech}”`, W / 2, cardY + 108, 11, theme.sub, 'center', '600');
+
+      drawCraftButton(g, cardX + 20, cardY + 132, cardW - 40, 42, 21, {
+        topColor: theme.accentLight, botColor: theme.accent, lipColor: theme.accentDark,
+        text: `接待 ${ord.customer.name} · 开始捏`, fontSize: 14, pressed: pressedId === 'accept_order',
+      });
+      addHit('accept_order', cardX + 20, cardY + 132, cardW - 40, 46, () => actions.startOrder(ord));
+
+      // 今日特供小黑板胶囊（紧贴在点单卡下方）
+      const dy = cardY + cardH + 14;
+      drawArtisanCard(g, cardX, dy, cardW, 56, 18, theme, 'rgba(68,50,42,0.92)');
+      drawText(g, `今日试吃 · ${daily.title}`, cardX + 16, dy + 20, 12, '#fff5e6', 'left', '800');
+      drawText(g, `本周印章 ${st.count}/${st.target}（集满3枚换金箔）`, cardX + 16, dy + 40, 10, '#e3cbb5', 'left', '600');
+      drawCraftButton(g, cardX + cardW - 84, dy + 11, 70, 32, 16, {
+        topColor: st.canClaim ? '#ffd166' : '#76c9a0',
+        botColor: st.canClaim ? '#f0a52b' : theme.secondary,
+        lipColor: st.canClaim ? '#c97800' : theme.secondaryDark,
+        text: st.canClaim ? '领金箔' : '试吃', fontSize: 11, pressed: pressedId === 'daily_play',
+      });
+      addHit('daily_play', cardX + cardW - 84, dy + 11, 70, 36, () => {
+        if (st.canClaim) actions.claimWeekly('gold');
+        else actions.playDailyTaste(daily);
+      });
+    }
+  } else {
+    // 弹出式精致居中木框抽屉（玻璃展柜 / 手作配方簿 / 小店装潢）
+    drawSubDrawerModal(ctx, dockY);
+  }
+
+  // ── 4. 底部实木工位快捷坞（4 个紧凑游戏入口，居中不拉伸） ──
+  const dockW = Math.min(W - safeLeft - safeRight, 460);
+  const dockX = (W - dockW) / 2;
+  drawArtisanCard(g, dockX, dockY, dockW, dockH, 24, theme, 'rgba(255,252,247,0.96)');
+
+  const stations = [
+    ['counter', 'shop', '柜台'],
+    ['shelf', 'studio', '展柜(8)'],
+    ['workshop', 'wand', '淋蜡台'],
+    ['recipes', 'recipe', '配方簿'],
   ];
-  const tw = (barW - 12) / tabs.length;
-  for (let i = 0; i < tabs.length; i++) {
-    const [id, icon, label] = tabs[i];
-    const tx = barX + 6 + i * tw;
+  const sw = (dockW - 16) / stations.length;
+  for (let i = 0; i < stations.length; i++) {
+    const [id, icon, label] = stations[i];
+    const sx = dockX + 8 + i * sw;
     const on = state.homeTab === id;
-    if (on) drawPill(g, tx + 6, tabBarY + 7, tw - 12, tabBarH - 14, theme.soft);
-    const fg = on ? theme.accent : theme.sub;
-    drawIcon(g, icon, tx + tw / 2, tabBarY + 23, 19, fg);
-    drawText(g, label, tx + tw / 2, tabBarY + 46, 11, fg, 'center', on ? '800' : '600');
-    addHit(`tab_${id}`, tx, tabBarY, tw, tabBarH, () => actions.switchHomeTab(id));
+    if (on) drawPill(g, sx + 4, dockY + 7, sw - 8, dockH - 14, theme.soft);
+    const fg = on ? theme.accent : theme.ink;
+    drawIcon(g, icon, sx + sw / 2, dockY + 23, 19, fg);
+    drawText(g, label, sx + sw / 2, dockY + 46, 11, fg, 'center', on ? '800' : '700');
+    addHit(`st_${id}`, sx, dockY, sw, dockH, () => {
+      if (id === 'workshop') actions.openWorkshopFromHome();
+      else actions.switchHomeTab(id);
+    });
   }
 
   if (state.unlockModalToy) {
@@ -109,228 +195,147 @@ export function drawHomeView(ctx) {
   }
 }
 
-function drawCounterTab(ctx, pad, cw, y) {
-  const { g, theme, saveStore, launchToys, thumbs, addHit, pressedId, actions } = ctx;
+// ── 居中木框浮层抽屉：玻璃展柜 / 配方簿 / 小店装潢 ──
+function drawSubDrawerModal(ctx, dockY) {
+  const { g, W, H, topY, topH, safeLeft, safeRight, theme, state, saveStore, launchToys, thumbs, addHit, pressedId, actions } = ctx;
+  g.fillStyle = 'rgba(42,26,18,0.42)';
+  g.fillRect(0, 0, W, H);
 
-  // ── 1. 当前顾客点单纸票（原创轻营业核心入口） ──
-  const ord = getCurrentOrder(saveStore.data.squeezeRounds || 0);
-  const ordH = 148;
-  drawOrderTicket(g, pad, y, cw, ordH, theme);
+  const mw = Math.min(W - safeLeft - safeRight, 580);
+  const mx = (W - mw) / 2;
+  const my = topY + topH + 12;
+  const mh = Math.max(180, dockY - my - 10);
 
-  drawText(g, `订单 #${String(ord.orderNo).padStart(2, '0')} · ${ord.customer.name}来访`, pad + 14, y + 18, 12, theme.accent, 'left', '800');
-  drawText(g, '+10 金币', pad + cw - 14, y + 18, 11, theme.secondary, 'right', '800');
+  drawArtisanCard(g, mx, my, mw, mh, 24, theme, theme.ticket);
 
-  drawCustomerAvatar(g, ord.customer, pad + 38, y + 74, 24, false);
-  drawText(g, ord.title, pad + 72, y + 58, 15, theme.ink, 'left', '900');
-  drawText(g, ord.speech.slice(0, 18) + (ord.speech.length > 18 ? '…' : ''), pad + 72, y + 79, 11, theme.sub, 'left', '600');
+  const titleMap = { shelf: '玻璃甜品展柜 · 首发 8 款', recipes: '我的手作配方簿', studio: '小店装潢与设置' };
+  drawText(g, titleMap[state.homeTab] || '', mx + 18, my + 24, 15, theme.ink, 'left', '900');
+  drawPill(g, mx + mw - 62, my + 11, 48, 26, theme.soft);
+  drawText(g, '关闭', mx + mw - 38, my + 24, 11, theme.accent, 'center', '800');
+  addHit('close_sub', mx + mw - 62, my + 11, 48, 26, () => actions.switchHomeTab('counter'));
 
-  drawCraftButton(g, pad + 14, y + 104, cw - 28, 34, 17, {
-    topColor: theme.accentLight, botColor: theme.accent, lipColor: theme.accentDark,
-    text: `接待 ${ord.customer.name} · 开始制作`, fontSize: 13, pressed: pressedId === 'accept_order',
-  });
-  addHit('accept_order', pad + 14, y + 104, cw - 28, 38, () => actions.startOrder(ord));
-  y += ordH + 14;
+  const clipTop = my + 46, clipH = mh - 56;
+  g.save();
+  g.beginPath();
+  g.rect(mx + 8, clipTop, mw - 16, clipH);
+  g.clip();
+  ctx._clipTop = clipTop;
+  ctx._clipBot = clipTop + clipH;
 
-  // ── 2. 今日免费试吃 + 蜡封周印章 ──
-  const daily = getDailyTaste();
-  const st = saveStore.getWeekStampStatus();
-  const dailyH = st.canClaim ? 124 : 90;
-  drawArtisanCard(g, pad, y, cw, dailyH, 20, theme, theme.ticket);
+  const pad = mx + 14, cw = mw - 28;
+  let y = clipTop + 4 - state.scrollY;
 
-  drawPill(g, pad + 14, y + 12, 82, 20, theme.secondary);
-  drawText(g, st.todayDone ? '今日已盖章' : '今日免费试吃', pad + 55, y + 22, 10, '#fff', 'center', '800');
-  drawText(g, `${daily.title} · ${daily.subtitle}`, pad + 14, y + 46, 12, theme.ink, 'left', '800');
-  drawText(g, `本周印章 ${st.count}/${st.target}（任意3天换金箔券）`, pad + 14, y + 69, 11, theme.sub, 'left', '600');
+  if (state.homeTab === 'shelf') {
+    const cols = mw > 480 ? 4 : mw > 340 ? 3 : 2;
+    const gap = 10, cardW = (cw - gap * (cols - 1)) / cols, cardH = cardW + 44;
+    for (let i = 0; i < launchToys.length; i++) {
+      const t = launchToys[i];
+      const col = i % cols, row = (i / cols) | 0;
+      const cx = pad + col * (cardW + gap), cy = y + row * (cardH + gap);
+      if (cy + cardH < clipTop - 20 || cy > clipTop + clipH + 20) continue;
+      const unlocked = saveStore.isToyUnlocked(t.id);
 
-  drawCraftButton(g, pad + cw - 82, y + 16, 68, 32, 16, {
-    topColor: '#76c9a0', botColor: theme.secondary, lipColor: theme.secondaryDark,
-    text: st.todayDone ? '再试' : '试吃', fontSize: 12, pressed: pressedId === 'daily_play',
-  });
-  addHit('daily_play', pad + cw - 82, y + 16, 68, 36, () => actions.playDailyTaste(daily));
-
-  if (st.canClaim) {
-    const cy = y + 86;
-    drawCraftButton(g, pad + 14, cy, 124, 28, 14, {
-      topColor: '#ffd166', botColor: '#f0a52b', lipColor: '#c97800',
-      text: '领金箔体验券', fontSize: 11, pressed: pressedId === 'claim_gold',
-    });
-    addHit('claim_gold', pad + 14, cy, 124, 32, () => actions.claimWeekly('gold'));
-  }
-  y += dailyH + 16;
-
-  // ── 3. 自由解压展柜（首发 8 款） ──
-  const codex = saveStore.getLaunchCodexProgress();
-  drawText(g, '自由解压展柜', pad + 2, y + 8, 15, theme.ink, 'left', '900');
-  drawText(g, `已收录 ${codex.owned}/${codex.total}`, pad + cw - 2, y + 8, 12, theme.sub, 'right', '700');
-  y += 28;
-
-  const cols = ctx.W > 680 ? 4 : ctx.W > 480 ? 3 : 2;
-  const gap = 12, cardW = (cw - gap * (cols - 1)) / cols, cardH = cardW + 52;
-  for (let i = 0; i < launchToys.length; i++) {
-    const t = launchToys[i];
-    const col = i % cols, row = (i / cols) | 0;
-    const cx = pad + col * (cardW + gap);
-    const cy = y + row * (cardH + gap);
-    if (cy + cardH < ctx._clipTop - 20 || cy > ctx._clipBot + 20) continue;
-    const unlocked = saveStore.isToyUnlocked(t.id);
-
-    drawArtisanCard(g, cx, cy, cardW, cardH, 20, theme, theme.ticket);
-
-    const imgPad = 8, imgS = cardW - imgPad * 2;
-    rrect(g, cx + imgPad, cy + imgPad, imgS, imgS, 14);
-    g.fillStyle = theme.soft;
-    g.fill();
-
-    const im = thumbs[t.id];
-    if (im) {
-      g.save();
-      rrect(g, cx + imgPad, cy + imgPad, imgS, imgS, 14);
-      g.clip();
-      if (!unlocked) g.globalAlpha = 0.5;
-      g.drawImage(im, cx + imgPad, cy + imgPad, imgS, imgS);
-      g.restore();
+      drawArtisanCard(g, cx, cy, cardW, cardH, 16, theme, '#fff');
+      const imgPad = 6, imgS = cardW - imgPad * 2;
+      rrect(g, cx + imgPad, cy + imgPad, imgS, imgS, 12);
+      g.fillStyle = theme.soft; g.fill();
+      const im = thumbs[t.id];
+      if (im) {
+        g.save();
+        rrect(g, cx + imgPad, cy + imgPad, imgS, imgS, 12);
+        g.clip();
+        if (!unlocked) g.globalAlpha = 0.5;
+        g.drawImage(im, cx + imgPad, cy + imgPad, imgS, imgS);
+        g.restore();
+      }
+      drawPill(g, cx + 10, cy + 10, 50, 18, 'rgba(255,252,247,0.92)');
+      drawText(g, TOY_TAG[t.id] || '脆皮', cx + 35, cy + 19, 9, theme.accent, 'center', '800');
+      drawText(g, t.name, cx + cardW / 2, cy + imgS + 18, 12, theme.ink, 'center', '800');
+      if (!unlocked) {
+        drawPill(g, cx + cardW / 2 - 34, cy + imgS + 28, 68, 20, theme.accent);
+        drawText(g, `${t.price}币解锁`, cx + cardW / 2, cy + imgS + 38, 10, '#fff', 'center', '800');
+      } else {
+        drawText(g, '点击自由捏', cx + cardW / 2, cy + imgS + 36, 10, theme.sub, 'center', '600');
+      }
+      addHit(`toy_${t.id}`, cx, cy, cardW, cardH, () => actions.onToyCardTap(t));
     }
-
-    const tag = TOY_TAG[t.id] || '手作脆皮';
-    drawPill(g, cx + 12, cy + 12, 56, 20, 'rgba(255,252,247,0.92)', theme.cardBorder);
-    drawText(g, tag, cx + 40, cy + 22, 10, theme.accent, 'center', '800');
-
-    drawText(g, t.name, cx + cardW / 2, cy + imgS + 22, 14, theme.ink, 'center', '800');
-    if (!unlocked) {
-      const pw = 84, ph = 24, px = cx + (cardW - pw) / 2, py = cy + imgS + 34;
-      drawPill(g, px, py, pw, ph, theme.accent);
-      drawCoinIcon(g, px + 14, py + ph / 2, 6.5);
-      drawText(g, `${t.price} 解锁`, px + 49, py + ph / 2 + 0.5, 11, '#fff', 'center', '800');
-    } else {
-      const playedTimes = saveStore.data.played[t.id] || 0;
-      drawText(g, playedTimes > 0 ? `自由捏 ${playedTimes} 次` : '点击自由捏', cx + cardW / 2, cy + imgS + 43, 11, theme.sub, 'center', '600');
+    y += Math.ceil(launchToys.length / cols) * (cardH + gap) + 12;
+  } else if (state.homeTab === 'recipes') {
+    for (let i = 0; i < MAX_LOCAL_RECIPES; i++) {
+      const r = saveStore.data.recipes[i];
+      const rh = 72;
+      drawArtisanCard(g, pad, y, cw, rh, 16, theme, '#fff');
+      if (!r) {
+        drawText(g, `+ 配方槽位 ${i + 1}（去淋蜡手作台保存）`, pad + cw / 2, y + rh / 2, 12, theme.sub, 'center', '700');
+        addHit(`empty_slot_${i}`, pad, y, cw, rh, actions.openWorkshopFromHome);
+      } else {
+        g.beginPath(); g.arc(pad + 32, y + rh / 2, 18, 0, Math.PI * 2);
+        g.fillStyle = r.waxColor || '#fffaf5'; g.fill();
+        g.strokeStyle = theme.cardBorder; g.lineWidth = 1.5; g.stroke();
+        g.beginPath(); g.arc(pad + 32, y + rh / 2, 10, 0, Math.PI * 2);
+        g.fillStyle = r.coreColor || '#ff96b2'; g.fill();
+        drawText(g, formatRecipeLabel(r), pad + 60, y + 26, 13, theme.ink, 'left', '800');
+        drawText(g, r.trayKind === 'wood' ? '胡桃木盘' : r.trayKind === 'silicone' ? '硅胶垫' : '釉面瓷盘', pad + 60, y + 46, 10, theme.sub, 'left', '600');
+        drawCraftButton(g, pad + cw - 114, y + 19, 52, 32, 16, {
+          topColor: theme.accentLight, botColor: theme.accent, lipColor: theme.accentDark, text: '开捏', fontSize: 11, pressed: pressedId === `play_rec_${i}`,
+        });
+        addHit(`play_rec_${i}`, pad + cw - 114, y + 19, 52, 36, () => actions.playSavedRecipe(r));
+        drawPill(g, pad + cw - 54, y + 20, 42, 32, theme.soft);
+        drawIcon(g, 'share', pad + cw - 33, y + 36, 15, theme.accent);
+        addHit(`share_rec_${i}`, pad + cw - 54, y + 20, 42, 32, () => actions.shareSavedRecipe(r));
+      }
+      y += rh + 10;
     }
-
-    addHit(`toy_${t.id}`, cx, cy, cardW, cardH, () => actions.onToyCardTap(t));
-  }
-
-  return y + Math.ceil(launchToys.length / cols) * (cardH + gap) + 10;
-}
-
-function drawRecipesTab(ctx, pad, cw, y) {
-  const { g, theme, saveStore, addHit, pressedId, actions } = ctx;
-
-  drawArtisanCard(g, pad, y, cw, 102, 22, theme, theme.ticket);
-  drawText(g, '三步淋蜡手作台', pad + 16, y + 28, 17, theme.ink, 'left', '900');
-  drawText(g, `①挑内芯 → ②蘸热蜡 → ③速冻开捏 · 金箔券余 ${saveStore.data.goldFoilTrials} 张`, pad + 16, y + 50, 11, theme.sub, 'left', '600');
-  drawCraftButton(g, pad + 16, y + 62, cw - 32, 30, 15, {
-    topColor: theme.accentLight, botColor: theme.accent, lipColor: theme.accentDark,
-    text: '进入淋蜡手作台', fontSize: 12, pressed: pressedId === 'open_ws_tab',
-  });
-  addHit('open_ws_tab', pad + 16, y + 62, cw - 32, 34, actions.openWorkshopFromHome);
-  y += 118;
-
-  drawText(g, `我的手作配方簿 (${saveStore.data.recipes.length}/${MAX_LOCAL_RECIPES})`, pad + 2, y + 8, 15, theme.ink, 'left', '900');
-  y += 28;
-
-  for (let i = 0; i < MAX_LOCAL_RECIPES; i++) {
-    const r = saveStore.data.recipes[i];
-    const rh = 86;
-    drawArtisanCard(g, pad, y, cw, rh, 20, theme, theme.ticket);
-
-    if (!r) {
-      drawText(g, `+ 手作配方槽位 ${i + 1}${i === 0 ? '（免费）' : ''}`, pad + cw / 2, y + rh / 2, 13, theme.sub, 'center', '700');
-      addHit(`empty_slot_${i}`, pad, y, cw, rh, actions.openWorkshopFromHome);
-    } else {
-      const cx = pad + 38, cy = y + rh / 2;
-      g.beginPath(); g.arc(cx, cy, 22, 0, Math.PI * 2);
-      g.fillStyle = r.waxColor || '#fffaf5'; g.fill();
-      g.strokeStyle = theme.cardBorder; g.lineWidth = 1.5; g.stroke();
-      g.beginPath(); g.arc(cx, cy, 13, 0, Math.PI * 2);
-      g.fillStyle = r.coreColor || '#ff96b2'; g.fill();
-
-      drawText(g, formatRecipeLabel(r), pad + 72, y + 30, 14, theme.ink, 'left', '800');
-      const trayTxt = r.trayKind === 'wood' ? '胡桃木盘' : r.trayKind === 'silicone' ? '硅胶垫' : '釉面瓷盘';
-      const coreTxt = r.coreStyle === 'burst' ? '爆浆流心' : r.coreStyle === 'marble' ? '大理石纹' : '纯色软泥';
-      drawText(g, `${coreTxt} · ${trayTxt}`, pad + 72, y + 52, 11, theme.sub, 'left', '600');
-
-      drawCraftButton(g, pad + cw - 122, y + 24, 56, 34, 17, {
-        topColor: theme.accentLight, botColor: theme.accent, lipColor: theme.accentDark,
-        text: '开捏', fontSize: 12, pressed: pressedId === `play_rec_${i}`,
-      });
-      addHit(`play_rec_${i}`, pad + cw - 122, y + 24, 56, 38, () => actions.playSavedRecipe(r));
-
-      drawPill(g, pad + cw - 58, y + 25, 46, 34, theme.soft);
-      drawIcon(g, 'share', pad + cw - 35, y + 42, 16, theme.accent);
-      addHit(`share_rec_${i}`, pad + cw - 58, y + 25, 46, 34, () => actions.shareSavedRecipe(r));
+  } else {
+    // 小店装潢与设置
+    drawText(g, '3D 工作台装潢风格', pad, y + 10, 12, theme.sub, 'left', '700');
+    const thList = Object.values(ARTISAN_THEMES);
+    const bw = (cw - 16) / thList.length;
+    for (let i = 0; i < thList.length; i++) {
+      const th = thList[i], bx = pad + i * (bw + 8), on = saveStore.data.theme === th.id;
+      drawPill(g, bx, y + 26, bw, 36, on ? th.accent : th.soft, on ? th.accentDark : th.cardBorder);
+      drawText(g, th.name, bx + bw / 2, y + 44, 11, on ? '#fff' : th.ink, 'center', '800');
+      addHit(`theme_${th.id}`, bx, y + 26, bw, 36, () => actions.setTheme(th.id));
     }
-    y += rh + 12;
-  }
-  return y;
-}
+    y += 78;
 
-function drawStudioTab(ctx, pad, cw, y) {
-  const { g, theme, state, saveStore, addHit, actions } = ctx;
-  const codex = saveStore.getLaunchCodexProgress();
-  const lv = getShopLevel(saveStore.data.squeezeRounds || 0);
+    drawText(g, '画质性能分档', pad, y + 10, 12, theme.sub, 'left', '700');
+    const qOpts = [['low', '流畅省电'], ['mid', '均衡标准'], ['high', '高清质感']];
+    for (let i = 0; i < qOpts.length; i++) {
+      const [val, label] = qOpts[i], bx = pad + i * (bw + 8), on = state.qualityTier === val;
+      drawPill(g, bx, y + 26, bw, 34, on ? theme.accent : theme.soft);
+      drawText(g, label, bx + bw / 2, y + 43, 11, on ? '#fff' : theme.ink, 'center', '700');
+      addHit(`qual_${val}`, bx, y + 26, bw, 34, () => actions.setQuality(val));
+    }
+    y += 76;
 
-  drawArtisanCard(g, pad, y, cw, 96, 22, theme, theme.ticket);
-  drawText(g, `Lv.${lv.level} ${lv.title}`, pad + 16, y + 26, 16, theme.ink, 'left', '900');
-  drawText(g, `累计接待 ${saveStore.data.squeezeRounds} 单 · 展柜收录 ${codex.owned}/${codex.total}`, pad + 16, y + 48, 11, theme.sub, 'left', '600');
-  const pbW = cw - 32, pbY = y + 68;
-  drawPill(g, pad + 16, pbY, pbW, 12, theme.soft);
-  const ratio = codex.total ? codex.owned / codex.total : 0;
-  if (ratio > 0) drawPill(g, pad + 16, pbY, Math.max(12, Math.round(pbW * ratio)), 12, theme.secondary);
-  y += 112;
+    const hw = (cw - 10) / 2;
+    drawPill(g, pad, y + 8, hw, 36, saveStore.data.sound ? theme.soft : 'rgba(77,51,38,0.06)');
+    drawText(g, saveStore.data.sound ? 'ASMR 音效：开' : 'ASMR 音效：关', pad + hw / 2, y + 26, 12, saveStore.data.sound ? theme.accent : theme.sub, 'center', '800');
+    addHit('set_sound', pad, y + 8, hw, 36, actions.toggleSound);
 
-  drawArtisanCard(g, pad, y, cw, 108, 22, theme, theme.ticket);
-  drawText(g, '小店装潢风格（实时同步 3D 棚拍）', pad + 16, y + 26, 14, theme.ink, 'left', '900');
-  const thList = Object.values(ARTISAN_THEMES);
-  const bw = (cw - 32 - 16) / thList.length;
-  for (let i = 0; i < thList.length; i++) {
-    const th = thList[i];
-    const bx = pad + 16 + i * (bw + 8);
-    const on = saveStore.data.theme === th.id;
-    drawPill(g, bx, y + 48, bw, 42, on ? th.accent : th.soft, on ? th.accentDark : th.cardBorder);
-    drawText(g, th.name, bx + bw / 2, y + 69, 12, on ? '#fff' : th.ink, 'center', '800');
-    addHit(`theme_${th.id}`, bx, y + 48, bw, 42, () => actions.setTheme(th.id));
-  }
-  y += 124;
-
-  drawArtisanCard(g, pad, y, cw, 148, 22, theme, theme.ticket);
-  drawText(g, '画质与触感设置', pad + 16, y + 26, 14, theme.ink, 'left', '900');
-
-  const qOpts = [['low', '流畅省电'], ['mid', '均衡标准'], ['high', '高清质感']];
-  const qw = (cw - 32 - 16) / 3;
-  for (let i = 0; i < qOpts.length; i++) {
-    const [val, label] = qOpts[i];
-    const bx = pad + 16 + i * (qw + 8);
-    const on = state.qualityTier === val;
-    drawPill(g, bx, y + 48, qw, 34, on ? theme.accent : theme.soft);
-    drawText(g, label, bx + qw / 2, y + 65, 12, on ? '#fff' : theme.ink, 'center', '700');
-    addHit(`qual_${val}`, bx, y + 48, qw, 34, () => actions.setQuality(val));
+    drawPill(g, pad + hw + 10, y + 8, hw, 36, saveStore.data.vibrate ? theme.soft : 'rgba(77,51,38,0.06)');
+    drawText(g, saveStore.data.vibrate ? '破壳轻振：开' : '破壳轻振：关', pad + hw + 10 + hw / 2, y + 26, 12, saveStore.data.vibrate ? theme.accent : theme.sub, 'center', '800');
+    addHit('set_vib', pad + hw + 10, y + 8, hw, 36, actions.toggleVibrate);
+    y += 58;
   }
 
-  const swW = (cw - 40) / 2;
-  drawPill(g, pad + 16, y + 96, swW, 36, saveStore.data.sound ? theme.soft : 'rgba(77,51,38,0.06)');
-  drawText(g, saveStore.data.sound ? 'ASMR 音效：开' : 'ASMR 音效：关', pad + 16 + swW / 2, y + 114, 12, saveStore.data.sound ? theme.accent : theme.sub, 'center', '800');
-  addHit('set_sound', pad + 16, y + 96, swW, 36, actions.toggleSound);
-
-  drawPill(g, pad + 24 + swW, y + 96, swW, 36, saveStore.data.vibrate ? theme.soft : 'rgba(77,51,38,0.06)');
-  drawText(g, saveStore.data.vibrate ? '破壳轻振：开' : '破壳轻振：关', pad + 24 + swW + swW / 2, y + 114, 12, saveStore.data.vibrate ? theme.accent : theme.sub, 'center', '800');
-  addHit('set_vib', pad + 24 + swW, y + 96, swW, 36, actions.toggleVibrate);
-
-  return y + 168;
+  state.maxScroll = Math.max(0, (y + state.scrollY + 12) - (clipTop + clipH));
+  g.restore();
 }
 
 function drawUnlockModal(ctx, toy) {
   const { g, W, H, theme, saveStore, thumbs, addHit, pressedId, actions } = ctx;
-  g.fillStyle = 'rgba(46,30,22,0.46)';
+  g.fillStyle = 'rgba(46,30,22,0.52)';
   g.fillRect(0, 0, W, H);
 
-  const mw = Math.min(W - 40, 316), mh = 312;
+  const mw = Math.min(W - 40, 312), mh = 304;
   const mx = (W - mw) / 2, my = (H - mh) / 2;
-  drawArtisanCard(g, mx, my, mw, mh, 26, theme, theme.ticket);
+  drawArtisanCard(g, mx, my, mw, mh, 24, theme, theme.ticket);
 
-  const imgS = 122, ix = mx + (mw - imgS) / 2, iy = my + 24;
+  const imgS = 116, ix = mx + (mw - imgS) / 2, iy = my + 22;
   rrect(g, ix, iy, imgS, imgS, 18);
-  g.fillStyle = theme.soft;
-  g.fill();
+  g.fillStyle = theme.soft; g.fill();
   const im = thumbs[toy.id];
   if (im) {
     g.save();
@@ -340,29 +345,23 @@ function drawUnlockModal(ctx, toy) {
     g.restore();
   }
 
-  drawText(g, toy.name, W / 2, iy + imgS + 24, 18, theme.ink, 'center', '900');
-  drawText(g, toy.desc || '手作脆皮解压新作', W / 2, iy + imgS + 46, 12, theme.sub, 'center', '600');
+  drawText(g, toy.name, W / 2, iy + imgS + 22, 17, theme.ink, 'center', '900');
+  drawText(g, toy.desc || '手作脆皮解压新作', W / 2, iy + imgS + 44, 11, theme.sub, 'center', '600');
 
   const canBuy = saveStore.data.coins >= toy.price;
-  drawText(
-    g,
-    canBuy ? `当前余额 ${saveStore.data.coins} 金币，可直接上架展柜` : `还差 ${toy.price - saveStore.data.coins} 金币（完成订单每次 +10）`,
-    W / 2, iy + imgS + 70, 11, canBuy ? theme.secondary : theme.accent, 'center', '700'
-  );
+  drawText(g, canBuy ? `余额 ${saveStore.data.coins} 金币，可立即上架` : `还差 ${toy.price - saveStore.data.coins} 金币（完成订单 +10）`, W / 2, iy + imgS + 66, 11, canBuy ? theme.secondary : theme.accent, 'center', '700');
 
-  const by = my + mh - 56, bw = (mw - 44) / 2;
-  drawCraftButton(g, mx + 16, by, bw, 38, 19, {
-    topColor: '#f5ece3', botColor: '#e6d6c6', lipColor: '#ccb7a3',
-    text: '再逛逛', textColor: theme.ink, fontSize: 13, pressed: pressedId === 'modal_cancel',
+  const by = my + mh - 54, bw = (mw - 42) / 2;
+  drawCraftButton(g, mx + 16, by, bw, 36, 18, {
+    topColor: '#f5ece3', botColor: '#e6d6c6', lipColor: '#ccb7a3', text: '再逛逛', textColor: theme.ink, fontSize: 12, pressed: pressedId === 'modal_cancel',
   });
-  addHit('modal_cancel', mx + 16, by, bw, 42, actions.closeUnlockModal);
+  addHit('modal_cancel', mx + 16, by, bw, 40, actions.closeUnlockModal);
 
-  drawCraftButton(g, mx + 28 + bw, by, bw, 38, 19, {
+  drawCraftButton(g, mx + 26 + bw, by, bw, 36, 18, {
     topColor: canBuy ? theme.accentLight : '#d7ccc2',
     botColor: canBuy ? theme.accent : '#bfb2a6',
     lipColor: canBuy ? theme.accentDark : '#a39589',
-    text: `${toy.price} 币上架`, textColor: '#fff', fontSize: 13,
-    pressed: pressedId === 'modal_buy', disabled: !canBuy,
+    text: `${toy.price} 币上架`, textColor: '#fff', fontSize: 12, pressed: pressedId === 'modal_buy', disabled: !canBuy,
   });
-  addHit('modal_buy', mx + 28 + bw, by, bw, 42, () => actions.confirmUnlockToy(toy));
+  addHit('modal_buy', mx + 26 + bw, by, bw, 40, () => actions.confirmUnlockToy(toy));
 }

@@ -88,12 +88,17 @@ export function startWxUI({
   setVibrate(saveStore.data.vibrate);
   if (!saveStore.data.sound) click('sound');
 
-  let safeLeft = Math.max(12, (safe.left || 0) + 8);
-  let safeRight = Math.max(12, (safe.right || 0) + 8);
-  let topY = menu ? Math.max(menu.top, (safe.top || 0) + 8) : Math.max(14, (safe.top || 0) + 8);
-  let topH = menu ? Math.max(34, menu.height) : 36;
-  let rightSafe = menu ? Math.max(W - menu.left + 10, safeRight) : safeRight;
-  let botPad = Math.max(14, (safe.bottom || 0) + 8);
+  function computeSafeInsets(winW, winH, rawSafe, curMenu) {
+    const mobileLand = winW > winH && winH <= 540;
+    const sL = Math.max(mobileLand ? 68 : 14, (rawSafe?.left || 0) + 12);
+    const sR = Math.max(mobileLand ? 68 : 14, (rawSafe?.right || 0) + 12);
+    const tY = curMenu ? Math.max(curMenu.top, (rawSafe?.top || 0) + 8) : Math.max(mobileLand ? 12 : 18, (rawSafe?.top || 0) + 8);
+    const tH = curMenu ? Math.max(34, curMenu.height) : 36;
+    const rS = curMenu ? Math.max(winW - curMenu.left + 10, sR) : sR;
+    const bP = Math.max(14, (rawSafe?.bottom || 0) + 8);
+    return { safeLeft: sL, safeRight: sR, topY: tY, topH: tH, rightSafe: rS, botPad: bP };
+  }
+  let { safeLeft, safeRight, topY, topH, rightSafe, botPad } = computeSafeInsets(W, H, safe, menu);
 
   const state = {
     title,
@@ -109,6 +114,8 @@ export function startWxUI({
     activeOrder: null,
     orderJustCompleted: false,
     orderCompleteText: '',
+    crispCombo: 0,
+    comboUntil: 0,
     drawerOpen: false,
     workshopOpen: false,
     workshopStep: 1,          // 1: 挑内芯 | 2: 蘸热蜡 | 3: 撒料速冻
@@ -142,6 +149,9 @@ export function startWxUI({
   for (const t of launchToys) {
     loadImage(t.thumb, im => { thumbs[t.id] = im; dirty = true; });
   }
+  const art = { shopBg: null, customerSheet: null };
+  loadImage('shop-bg.jpg', im => { art.shopBg = im; dirty = true; });
+  loadImage('customers.jpg', im => { art.customerSheet = im; dirty = true; });
 
   function toast(msg, ms = 2200) {
     toastText = msg;
@@ -240,6 +250,9 @@ export function startWxUI({
 
   nie.onTactile?.(ev => {
     if (state.page !== 'play') return;
+    const now = Date.now();
+    state.crispCombo = now < state.comboUntil ? state.crispCombo + 1 : 1;
+    state.comboUntil = now + 1600;
     fx.spawnTactile(ev.kind, ev.x, ev.y, ev.tempMode);
     dirty = true;
   });
@@ -470,6 +483,7 @@ export function startWxUI({
       saveStore.data.theme = id;
       saveStore.persist();
       apply3DBackground();
+      nie.setWorkbenchTheme?.(id);
       toast(`小店装潢已换为「${ARTISAN_THEMES[id].name}」`);
       dirty = true;
     },
@@ -494,7 +508,7 @@ export function startWxUI({
 
     const viewCtx = {
       g, W, H, topY, topH, safeLeft, safeRight, rightSafe, botPad, theme, state, nie,
-      saveStore, rewardedAd, analytics, launchToys, thumbs,
+      saveStore, rewardedAd, analytics, launchToys, thumbs, art,
       addHit, pressedId, actions,
     };
 
@@ -617,6 +631,7 @@ export function startWxUI({
     }
 
     if (toastText && now >= toastUntil) dirty = true;
+    if (state.crispCombo > 0 && now >= state.comboUntil) { state.crispCombo = 0; dirty = true; }
     if (dirty) {
       redraw(dt);
       lastFxDrawTime = now;
@@ -632,9 +647,11 @@ export function startWxUI({
     renderer.autoClear = prevAutoClear;
   }
 
-  // ── 初始入口：优先解析微信分享配方卡，否则直接进入当前顾客订单（首单为蜜桃兔兔 -4°C 结霜白桃） ──
+  // ── 初始入口：优先解析微信分享配方卡，否则直接进入手绘治愈小店柜台（蜜桃兔兔订单 #01 就绪） ──
   if (!applyEntryQuery(launchQuery)) {
-    startOrder(getCurrentOrder(saveStore.data.squeezeRounds || 0));
+    state.page = 'home';
+    state.homeTab = 'counter';
+    nie.setPaused?.(true);
   }
   redraw(0);
 
@@ -650,12 +667,7 @@ export function startWxUI({
       W = newW;
       H = newH;
       s = Math.min(newDpr || dpr, 1.75);
-      safeLeft = Math.max(12, (newSafe.left || 0) + 8);
-      safeRight = Math.max(12, (newSafe.right || 0) + 8);
-      topY = newMenu ? Math.max(newMenu.top, (newSafe.top || 0) + 8) : Math.max(14, (newSafe.top || 0) + 8);
-      topH = newMenu ? Math.max(34, newMenu.height) : 36;
-      rightSafe = newMenu ? Math.max(W - newMenu.left + 10, safeRight) : safeRight;
-      botPad = Math.max(14, (newSafe.bottom || 0) + 8);
+      ({ safeLeft, safeRight, topY, topH, rightSafe, botPad } = computeSafeInsets(W, H, newSafe, newMenu));
       cv.width = Math.round(W * s);
       cv.height = Math.round(H * s);
       tex.dispose();

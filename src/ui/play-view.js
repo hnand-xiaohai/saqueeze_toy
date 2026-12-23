@@ -22,7 +22,7 @@ const TOOLS = [
 export function drawPlayStage(ctx) {
   const {
     g, W, H, topY, topH, safeLeft, safeRight, rightSafe, botPad, theme, state, nie,
-    saveStore, rewardedAd, addHit, pressedId, actions,
+    saveStore, rewardedAd, art, addHit, pressedId, actions,
   } = ctx;
 
   const isLand = W > H;
@@ -68,7 +68,7 @@ export function drawPlayStage(ctx) {
     const cardX = safeLeft, cardW = W - safeLeft - safeRight, cardY = topY + topH + 12, cardH = 74;
     drawArtisanCard(g, cardX, cardY, cardW, cardH, 20, theme, theme.ticket);
 
-    drawCustomerAvatar(g, ord.customer, cardX + 32, cardY + cardH / 2, 22, state.orderJustCompleted);
+    drawCustomerAvatar(g, ord.customer, cardX + 32, cardY + cardH / 2, 22, state.orderJustCompleted, art.customerSheet);
 
     const tx = cardX + 62;
     drawText(g, `${ord.customer.name} · ${ord.title}`, tx, cardY + 20, 13, theme.ink, 'left', '900');
@@ -117,6 +117,13 @@ export function drawPlayStage(ctx) {
       drawText(g, progTxt, W / 2, barY + barH / 2 + 0.5, 11, pct > 45 ? '#fff' : theme.ink, 'center', '800');
     }
   }
+
+    // 连击酥脆值徽章（原创爽感连击反馈）
+    if (state.crispCombo >= 2 && Date.now() < state.comboUntil) {
+      const cy = isLand ? topY + topH + 26 : (ord ? topY + topH + 106 : topY + topH + 88);
+      drawPill(g, (W - 118) / 2, cy - 13, 118, 26, '#fff3d6', '#f0a52b', theme.shadow);
+      drawText(g, `酥脆连击 ×${state.crispCombo}!`, W / 2, cy + 0.5, 12, '#c96a00', 'center', '900');
+    }
 
   // ── 4. 横屏左右侧栏 / 竖屏底部单手操作坞 ──
   if (isLand) {

@@ -12,7 +12,7 @@ const outDir = join(root, 'preview-dist');
 mkdirSync(join(outDir, 'sounds'), { recursive: true });
 mkdirSync(join(outDir, 'thumbs'), { recursive: true });
 
-for (const f of ['game.js', 'game.json', 'env.bin', 'share.jpg', 'share-timeline.jpg']) {
+for (const f of ['game.js', 'game.json', 'env.bin', 'share.jpg', 'share-timeline.jpg', 'shop-bg.jpg', 'customers.jpg']) {
   copyFileSync(join(miniDir, f), join(outDir, f));
 }
 for (const f of readdirSync(join(miniDir, 'sounds'))) {

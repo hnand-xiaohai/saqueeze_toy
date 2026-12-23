@@ -23,6 +23,8 @@ mkdirSync(join(outDir, 'thumbs'), { recursive: true });
 copyFileSync(join(assetsDir, 'env-384x512.rgbe'), join(outDir, 'env.bin'));
 copyFileSync(join(assetsDir, 'share.jpg'), join(outDir, 'share.jpg'));
 copyFileSync(join(assetsDir, 'share-timeline.jpg'), join(outDir, 'share-timeline.jpg'));
+copyFileSync(join(assetsDir, 'shop-bg.jpg'), join(outDir, 'shop-bg.jpg'));
+copyFileSync(join(assetsDir, 'customers.jpg'), join(outDir, 'customers.jpg'));
 
 for (const file of readdirSync(join(assetsDir, 'sounds'))) {
   if (file.endsWith('.mp3')) {
