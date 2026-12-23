@@ -6,6 +6,7 @@
   "description": "咔嚓捏捏铺 - 纯微信小游戏工程",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "build:preview": "node scripts/build-preview.mjs",
     "watch": "node scripts/build.mjs --watch",
     "test": "node scripts/test-core.mjs"
   },
