@@ -46,21 +46,16 @@ export function drawHomeView(ctx) {
     saveStore, art, addHit, pressedId, actions,
   } = ctx;
 
-  // ── 1. 全屏手绘治愈小店背景（shop-bg.jpg） ──
-  if (art.shopBg && art.shopBg.width > 0) {
-    drawCoverImage(g, art.shopBg, W, H);
-    // 顶部与底部轻微柔光遮罩，保证招牌和按钮文字极高可读性
-    const topShade = g.createLinearGradient(0, 0, 0, topY + topH + 34);
-    topShade.addColorStop(0, 'rgba(54,32,20,0.30)');
-    topShade.addColorStop(1, 'rgba(54,32,20,0)');
+  // ── 1. 全屏手绘治愈小店背景（优先使用预缩放 1:1 缓存画布，零逐帧缩放开销） ──
+  if (art.shopBgCache) {
+    g.drawImage(art.shopBgCache, 0, 0, W, H);
+    const topShade = g.createLinearGradient(0, 0, 0, topY + topH + 28);
+    topShade.addColorStop(0, 'rgba(46,24,14,0.28)');
+    topShade.addColorStop(1, 'rgba(46,24,14,0)');
     g.fillStyle = topShade;
-    g.fillRect(0, 0, W, topY + topH + 34);
-
-    const botShade = g.createLinearGradient(0, H - 120, 0, H);
-    botShade.addColorStop(0, 'rgba(54,32,20,0)');
-    botShade.addColorStop(1, 'rgba(54,32,20,0.34)');
-    g.fillStyle = botShade;
-    g.fillRect(0, H - 120, W, 120);
+    g.fillRect(0, 0, W, topY + topH + 28);
+  } else if (art.shopBg && art.shopBg.width > 0) {
+    drawCoverImage(g, art.shopBg, W, H);
   } else {
     const bg = g.createLinearGradient(0, 0, 0, H);
     bg.addColorStop(0, theme.bg[0]);

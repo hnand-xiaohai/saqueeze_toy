@@ -108,17 +108,14 @@ export function createWorkbenchEnvironment(scene) {
   const shelfMat = new THREE.MeshStandardMaterial({ color: 0xc8986b, roughness: 0.6 });
   const shelf = new THREE.Mesh(new THREE.BoxGeometry(12, 0.12, 0.9), shelfMat);
   shelf.position.set(0, 2.35, -4.15);
-  shelf.castShadow = true;
   root.add(shelf);
 
   // 3. 左侧道具：冰脆小冰桶（冰镇模式会泛起冷白霜光）
   const iceGroup = new THREE.Group();
   iceGroup.position.set(-2.95, -0.08, -1.75);
   const bucketMat = new THREE.MeshStandardMaterial({ color: 0xdaf0ff, roughness: 0.25, metalness: 0.08 });
-  const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.44, 0.68, 20), bucketMat);
+  const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.44, 0.68, 16), bucketMat);
   bucket.position.y = 0.34;
-  bucket.castShadow = true;
-  bucket.receiveShadow = true;
   iceGroup.add(bucket);
 
   const cubeMat = new THREE.MeshStandardMaterial({ color: 0xf0faff, roughness: 0.12, metalness: 0.05 });
@@ -134,10 +131,8 @@ export function createWorkbenchEnvironment(scene) {
   const potGroup = new THREE.Group();
   potGroup.position.set(2.95, -0.08, -1.75);
   const copperMat = new THREE.MeshStandardMaterial({ color: 0xd68452, roughness: 0.32, metalness: 0.52 });
-  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.54, 0.58, 22), copperMat);
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.54, 0.58, 18), copperMat);
   pot.position.y = 0.29;
-  pot.castShadow = true;
-  pot.receiveShadow = true;
   potGroup.add(pot);
 
   const waxMat = new THREE.MeshStandardMaterial({ color: 0xffa69e, roughness: 0.18, emissive: 0x441810, emissiveIntensity: 0.2 });

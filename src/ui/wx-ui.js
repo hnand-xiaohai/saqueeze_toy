@@ -34,7 +34,8 @@ export function startWxUI({
 }) {
   const { renderer, scene } = win.__r;
   const nie = engine || win.__nie;
-  let W = W0, H = H0, s = Math.min(dpr, 1.75);
+  // 严格整数倍 2x DPR（与 WebGL 渲染像素 1:1 对齐，消除小数倍缩放导致的字体发虚）
+  let W = W0, H = H0, s = Math.min(Math.max(1, Math.round(dpr || 2)), 2);
 
   const saveStore = createSaveStore(wxPlatform.storage);
   if (!ARTISAN_THEMES[saveStore.data.theme]) {
@@ -149,8 +150,22 @@ export function startWxUI({
   for (const t of launchToys) {
     loadImage(t.thumb, im => { thumbs[t.id] = im; dirty = true; });
   }
-  const art = { shopBg: null, customerSheet: null };
-  loadImage('shop-bg.jpg', im => { art.shopBg = im; dirty = true; });
+  const art = { shopBg: null, shopBgCache: null, customerSheet: null };
+  function rebuildShopBgCache() {
+    if (!art.shopBg || !art.shopBg.width) return;
+    const bc = canvas2d();
+    bc.width = Math.round(W * s);
+    bc.height = Math.round(H * s);
+    const bgCtx = bc.getContext('2d');
+    const ir = art.shopBg.width / art.shopBg.height;
+    const cr = bc.width / bc.height;
+    let sw = art.shopBg.width, sh = art.shopBg.height, sx = 0, sy = 0;
+    if (cr > ir) { sh = art.shopBg.width / cr; sy = (art.shopBg.height - sh) * 0.55; }
+    else { sw = art.shopBg.height * cr; sx = (art.shopBg.width - sw) * 0.5; }
+    bgCtx.drawImage(art.shopBg, sx, sy, sw, sh, 0, 0, bc.width, bc.height);
+    art.shopBgCache = bc;
+  }
+  loadImage('shop-bg.jpg', im => { art.shopBg = im; rebuildShopBgCache(); dirty = true; });
   loadImage('customers.jpg', im => { art.customerSheet = im; dirty = true; });
 
   function toast(msg, ms = 2200) {
@@ -666,8 +681,9 @@ export function startWxUI({
       if (!newW || !newH) return;
       W = newW;
       H = newH;
-      s = Math.min(newDpr || dpr, 1.75);
+      s = Math.min(Math.max(1, Math.round(newDpr || dpr || 2)), 2);
       ({ safeLeft, safeRight, topY, topH, rightSafe, botPad } = computeSafeInsets(W, H, newSafe, newMenu));
+      rebuildShopBgCache();
       cv.width = Math.round(W * s);
       cv.height = Math.round(H * s);
       tex.dispose();

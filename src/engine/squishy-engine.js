@@ -122,13 +122,13 @@ function addShake(amount) {
 
 /* ───────────────────────── 渲染基础 ───────────────────────── */
 const canvas = document.getElementById('stage');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: false });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));      // 兼顾高分屏清晰度与 60 FPS 流畅帧率
-renderer.toneMapping = THREE.NeutralToneMapping;
-renderer.toneMappingExposure = 1.07;
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.04;
 renderer.shadowMap.enabled = true;
 renderer.localClippingEnabled = true;          // 蛋黄浆的液面用裁剪平面切出来
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 
 const scene = new THREE.Scene();
 const pmrem = new THREE.PMREMGenerator(renderer);
@@ -137,15 +137,15 @@ __bakeEnv(renderer, scene, THREE, RoomEnvironment);
 const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 50);
 camera.position.set(0, 1.9, 5.9);
 
-const key = new THREE.DirectionalLight(0xfff4ea, 2.25);
+const key = new THREE.DirectionalLight(0xfff6ec, 2.65);
 key.position.set(-2.5, 5, 3.5);
 key.castShadow = true;
-key.shadow.mapSize.set(1024, 1024);
+key.shadow.mapSize.set(512, 512);
 Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 1, far: 12 });
-key.shadow.bias = -0.0004; key.shadow.normalBias = 0.03; key.shadow.radius = 5;
+key.shadow.bias = -0.0005; key.shadow.normalBias = 0.03;
 scene.add(key);
-const rim = new THREE.DirectionalLight(0xd9c8ff, 0.95); rim.position.set(3, 2, -3); scene.add(rim);
-const hemi = new THREE.HemisphereLight(0xfff8f4, 0xd8c6e8, 0.36); scene.add(hemi);
+const rim = new THREE.DirectionalLight(0xffe4cc, 1.05); rim.position.set(3, 2.2, -3); scene.add(rim);
+const hemi = new THREE.HemisphereLight(0xfffaf4, 0xd4bea8, 0.28); scene.add(hemi);
 const workbench = createWorkbenchEnvironment(scene);
 
 // 托盘（支持陶瓷盘 / 胡桃木板 / 硅胶垫材质与声学切换）
@@ -1747,9 +1747,8 @@ function waxInit() {
    · 碎了：每块小碎片各自是一个刚体，跟着自己中心处的黏土平移、倾斜。
    蜡板是硬的、黏土是软的，所以黏土一变形，相邻蜡板之间就真的错开、翘起、露出缝，从侧面能看到蜡的厚度。 */
 const SHELL = { t: 0.055, sink: 0.03, rings: 3, seg: 0.085 };
-const shellMat = new THREE.MeshPhysicalMaterial({ vertexColors: true, color: 0xfffaf5, roughness: 0.3, clearcoat: 0.55, clearcoatRoughness: 0.3,
-  transmission: 0.12, thickness: 0.1, ior: 1.44 });   // 白色、微微透出底下的黏土
-if (coarse) shellMat.transmission = 0;
+const shellMat = new THREE.MeshPhysicalMaterial({ vertexColors: true, color: 0xfffaf5, roughness: 0.22, clearcoat: 0.9, clearcoatRoughness: 0.1,
+  transmission: 0, thickness: 0, ior: 1.44 });   // 关闭高开销双遍 transmission FBO，用高光清漆+半透实现更清晰且满帧 60fps 的脆蜡质感
 const shell = new THREE.Mesh(new THREE.BufferGeometry(), shellMat);
 shell.castShadow = true; shell.receiveShadow = true; shell.frustumCulled = false; shell.visible = false; scene.add(shell);
 // 手机上半透明的蜡壳用的是普通的透明混合。每块蜡片是一块有侧壁的立体板，透明混合会把板和板之间的侧壁也画出来，
@@ -2331,13 +2330,18 @@ function applyShellTempLook() {
   const clear = toy.clear || 0;
   const baseRough = clear ? 0.34 : 0.3;
   // 冷藏略带白霜磨砂感，捂热表面微微出油发亮
-  shellMat.roughness = Math.max(0.14, Math.min(0.62, baseRough + (tn < 0 ? -tn * 0.14 : -tn * 0.10)));
-  shellMat.clearcoat = tn < 0 ? 0.72 : tn > 0 ? 0.42 : 0.55;
-  shellMat.sheen = tn < 0 ? 0.65 * (-tn) : 0;
+  shellMat.roughness = Math.max(0.12, Math.min(0.45, baseRough * 0.78 + (tn < 0 ? -tn * 0.08 : -tn * 0.06)));
+  shellMat.clearcoat = tn < 0 ? 0.95 : tn > 0 ? 0.55 : 0.78;
+  shellMat.clearcoatRoughness = tn < 0 ? 0.08 : 0.16;
+  shellMat.sheen = tn < 0 ? 0.45 * (-tn) : 0;
   shellMat.sheenColor = _frostCol;
-  if (isLowEndPhone) { shellMat.transmission = clear; }
-  else { shellMat.transmission = clear || 0.12; }
-  shellMat.needsUpdate = true;
+  shellMat.transmission = 0;
+  const wantTrans = clear > 0.25;
+  if (shellMat.transparent !== wantTrans) {
+    shellMat.transparent = wantTrans;
+    shellMat.needsUpdate = true;
+  }
+  shellMat.opacity = wantTrans ? Math.max(0.72, 1 - clear * 0.36) : 1.0;
 }
 
 function waxReset() {

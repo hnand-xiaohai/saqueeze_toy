@@ -8,18 +8,18 @@ export const ARTISAN_THEMES = {
     bg: ['#fdf7ee', '#f6ead9', '#ecdac3'],
     awningA: '#e58662',
     awningB: '#fff9f2',
-    ink: '#4d3326',
-    sub: 'rgba(77,51,38,0.68)',
-    accent: '#e26d5a',
-    accentDark: '#b84b3a',
-    accentLight: '#f59887',
-    secondary: '#5aa882',
-    secondaryDark: '#3f8362',
-    soft: '#faece4',
-    ticket: '#fffcf7',
-    card: 'rgba(255,252,247,0.95)',
-    cardBorder: '#ebd9c5',
-    shadow: 'rgba(92,58,36,0.12)',
+    ink: '#382115',
+    sub: 'rgba(56,33,21,0.76)',
+    accent: '#de5b47',
+    accentDark: '#ad3a29',
+    accentLight: '#f58471',
+    secondary: '#3d996d',
+    secondaryDark: '#27734f',
+    soft: '#f8e6dc',
+    ticket: '#fffdf9',
+    card: 'rgba(255,253,249,0.97)',
+    cardBorder: '#d6b698',
+    shadow: 'rgba(72,42,24,0.16)',
     gold: '#f0a52b',
     ice: '#3c8fe0',
     iceSoft: '#e5f2ff',
@@ -101,7 +101,7 @@ export function drawArtisanCard(g, x, y, w, h, r, theme, fill = null) {
 
   rrect(g, x + 0.5, y + 0.5, w - 1, h - 1, r);
   g.strokeStyle = theme.cardBorder;
-  g.lineWidth = 1.3;
+  g.lineWidth = 1.6;
   g.stroke();
 }
 
