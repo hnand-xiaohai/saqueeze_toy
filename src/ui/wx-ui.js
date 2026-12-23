@@ -35,7 +35,7 @@ export function startWxUI({
 }) {
   const { renderer, scene } = win.__r;
   const nie = engine || win.__nie;
-  const W = W0, H = H0, s = Math.min(dpr, 2);
+  let W = W0, H = H0, s = Math.min(dpr, 2);
 
   const saveStore = createSaveStore(wxPlatform.storage);
   const analytics = createAnalytics((ev, props) => wxPlatform.reportEvent(ev, props));
@@ -49,7 +49,7 @@ export function startWxUI({
   cv.width = Math.round(W * s);
   cv.height = Math.round(H * s);
   const g = cv.getContext('2d');
-  const tex = new THREE.CanvasTexture(cv);
+  let tex = new THREE.CanvasTexture(cv);
   tex.flipY = false;
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.generateMipmaps = false;
@@ -59,7 +59,8 @@ export function startWxUI({
     const uv = geo.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i));
   }
-  const quad = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+  const quadMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
+  const quad = new THREE.Mesh(geo, quadMat);
   quad.frustumCulled = false;
   const uiScene = new THREE.Scene();
   uiScene.add(quad);
@@ -86,10 +87,10 @@ export function startWxUI({
   setVibrate(saveStore.data.vibrate);
   if (!saveStore.data.sound) click('sound');
 
-  const topY = menu ? menu.top : 44;
-  const topH = menu ? menu.height : 32;
-  const rightSafe = menu ? (W - menu.left + 10) : 16;
-  const botPad = Math.max(14, safeBottom + 8);
+  let topY = menu ? menu.top : 44;
+  let topH = menu ? menu.height : 32;
+  let rightSafe = menu ? (W - menu.left + 10) : 16;
+  let botPad = Math.max(14, safeBottom + 8);
 
   const state = {
     title,
@@ -643,6 +644,28 @@ export function startWxUI({
     hidden: h => {
       hidden(h);
       nie.setPaused(!!h);
+    },
+    onResize(newW, newH, newDpr, newMenu, newSafeBottom = 0) {
+      if (!newW || !newH) return;
+      W = newW;
+      H = newH;
+      s = Math.min(newDpr || dpr, 2);
+      topY = newMenu ? newMenu.top : 44;
+      topH = newMenu ? newMenu.height : 32;
+      rightSafe = newMenu ? (W - newMenu.left + 10) : 16;
+      botPad = Math.max(14, newSafeBottom + 8);
+      cv.width = Math.round(W * s);
+      cv.height = Math.round(H * s);
+      tex.dispose();
+      tex = new THREE.CanvasTexture(cv);
+      tex.flipY = false;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.generateMipmaps = false;
+      tex.minFilter = tex.magFilter = THREE.LinearFilter;
+      quadMat.map = tex;
+      quadMat.needsUpdate = true;
+      dirty = true;
+      redraw(0);
     },
     onReenterQuery: q => applyEntryQuery(q),
     getActiveShareRecipe: () => saveStore.data.recipes[0] || sanitizeRecipe({

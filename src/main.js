@@ -1,5 +1,5 @@
 // 《咔嚓捏捏铺》纯微信小游戏主入口
-import { wxPlatform, setup, setAfterFrame, diag } from './wx/shim.js';
+import { wxPlatform, setup, setAfterFrame, diag, resize } from './wx/shim.js';
 import { bootEngine } from './engine/squishy-engine.js';
 import { startWxUI } from './ui/wx-ui.js';
 import { GAME_TITLE, GAME_SUBTITLE, TOY_CATALOG, getLaunchToys } from './game/catalog.js';
@@ -61,6 +61,13 @@ function main() {
     },
     onAudioInterrupt: interrupted => {
       ui.hidden(interrupted);
+    },
+    onResize: () => {
+      const next = wxPlatform.getWindowInfo();
+      const nextMenu = wxPlatform.getMenuButtonRect();
+      const nextSafeBottom = next.safeArea ? Math.max(0, (next.screenHeight || next.windowHeight) - next.safeArea.bottom) : 0;
+      resize(next.windowWidth, next.windowHeight, next.pixelRatio);
+      ui.onResize?.(next.windowWidth, next.windowHeight, next.pixelRatio, nextMenu, nextSafeBottom);
     },
   });
 

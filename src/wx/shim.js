@@ -239,6 +239,13 @@ export function setup(o) {
 export const click = id => { const e = els[id]; if (e && e.onclick) e.onclick(); };
 export function wake() { fire(winL, 'click', {}); }
 export function hidden(h) { document.hidden = h; if (h) { fire(docL, 'visibilitychange', {}); fire(winL, 'pagehide', {}); } }
+export function resize(w, h, dpr) {
+  if (!w || !h) return;
+  innerWidth = w;
+  innerHeight = h;
+  if (dpr) devicePixelRatio = dpr;
+  fire(winL, 'resize', {});
+}
 const TYPES = { touchstart: 'pointerdown', touchmove: 'pointermove', touchend: 'pointerup', touchcancel: 'pointercancel' };
 let primary = null;
 export function touch(e) {

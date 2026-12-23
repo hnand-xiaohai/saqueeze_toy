@@ -89,7 +89,7 @@ export function createWxPlatform() {
     if (handlers.cancel) api.onTouchCancel(e => handlers.cancel(e));
   }
 
-  function onLifecycle({ onShow, onHide, onAudioInterrupt }) {
+  function onLifecycle({ onShow, onHide, onAudioInterrupt, onResize }) {
     if (!api) return;
     if (onHide) api.onHide(() => onHide());
     if (onShow) api.onShow(res => onShow(res || {}));
@@ -98,6 +98,9 @@ export function createWxPlatform() {
     }
     if (onAudioInterrupt && api.onAudioInterruptionEnd) {
       api.onAudioInterruptionEnd(() => onAudioInterrupt(false));
+    }
+    if (onResize && api.onWindowResize) {
+      api.onWindowResize(res => onResize(res || {}));
     }
   }
 

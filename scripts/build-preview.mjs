@@ -34,28 +34,30 @@ const previewHtml = `<!doctype html>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
   html, body {
-    margin: 0; width: 100%; height: 100%; overflow: hidden;
+    margin: 0; width: 100%; height: 100%; height: 100dvh; overflow: hidden;
     background: radial-gradient(circle at 50% 25%, #fff5fa 0%, #f1e3f7 55%, #dcd6f5 100%);
     font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
     display: flex; align-items: center; justify-content: center;
   }
   #shell {
     position: relative;
-    width: min(100vw, 430px);
-    height: min(100vh, 932px);
-    aspect-ratio: 9 / 19.5;
-    max-height: 100vh;
-    border-radius: 34px;
+    height: min(100dvh, 900px);
+    width: min(100dvw, calc(min(100dvh, 900px) * 9 / 19.5));
+    border-radius: 30px;
     overflow: hidden;
-    box-shadow: 0 24px 70px rgba(74, 42, 88, 0.25), 0 0 0 8px rgba(255, 255, 255, 0.72);
+    box-shadow: 0 24px 70px rgba(74, 42, 88, 0.25), 0 0 0 6px rgba(255, 255, 255, 0.72);
     background: #fdeef6;
   }
-  @media (max-width: 520px) {
-    #shell { width: 100vw; height: 100vh; max-height: 100vh; border-radius: 0; box-shadow: none; }
+  @media (orientation: portrait) and (max-width: 600px) {
+    #shell {
+      position: fixed; inset: 0;
+      width: 100dvw; height: 100dvh;
+      border-radius: 0; box-shadow: none;
+    }
   }
   #shell canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
   #wxCapsule {
-    position: absolute; top: 12px; right: 12px; width: 87px; height: 32px;
+    position: absolute; top: calc(10px + env(safe-area-inset-top, 0px)); right: 12px; width: 87px; height: 32px;
     border-radius: 16px; background: rgba(255, 255, 255, 0.72);
     border: 1px solid rgba(0, 0, 0, 0.08); backdrop-filter: blur(8px);
     display: flex; align-items: center; justify-content: space-evenly;
@@ -97,13 +99,30 @@ const previewHtml = `<!doctype html>
   const ENV_BUF = b64ToBuf('${envB64}');
 
   const touchHandlers = { start: [], move: [], end: [], cancel: [] };
-  const hideHandlers = [], showHandlers = [];
+  const hideHandlers = [], showHandlers = [], resizeHandlers = [];
   let mainCanvas = null;
   let audioCtx = null;
 
   function rectSize() {
     const r = shell.getBoundingClientRect();
-    return { w: Math.round(r.width) || 390, h: Math.round(r.height) || 844 };
+    return { w: Math.max(200, Math.round(r.width)), h: Math.max(300, Math.round(r.height)) };
+  }
+  function getCapsuleRect() {
+    const cap = document.getElementById('wxCapsule');
+    const sr = shell.getBoundingClientRect();
+    const cr = cap ? cap.getBoundingClientRect() : null;
+    if (cr && cr.height) {
+      return {
+        top: Math.round(cr.top - sr.top),
+        left: Math.round(cr.left - sr.left),
+        right: Math.round(cr.right - sr.left),
+        bottom: Math.round(cr.bottom - sr.top),
+        width: Math.round(cr.width),
+        height: Math.round(cr.height),
+      };
+    }
+    const { w } = rectSize();
+    return { top: 12, left: w - 99, right: w - 12, bottom: 44, width: 87, height: 32 };
   }
 
   function bindInput(cv) {
@@ -163,8 +182,7 @@ const previewHtml = `<!doctype html>
     },
     getSystemInfoSync() { return this.getWindowInfo(); },
     getMenuButtonBoundingClientRect() {
-      const { w } = rectSize();
-      return { top: 12, left: w - 99, right: w - 12, bottom: 44, width: 87, height: 32 };
+      return getCapsuleRect();
     },
     getLaunchOptionsSync() { return { query: launchQuery }; },
     getStorageSync(k) { try { return localStorage.getItem(k); } catch { return ''; } },
@@ -197,6 +215,7 @@ const previewHtml = `<!doctype html>
     onTouchCancel(fn) { touchHandlers.cancel.push(fn); },
     onHide(fn) { hideHandlers.push(fn); },
     onShow(fn) { showHandlers.push(fn); },
+    onWindowResize(fn) { resizeHandlers.push(fn); },
     showShareMenu() {},
     onShareAppMessage() {},
     onShareTimeline() {},
@@ -213,6 +232,19 @@ const previewHtml = `<!doctype html>
     if (document.hidden) hideHandlers.forEach(f => f());
     else showHandlers.forEach(f => f({ query: {} }));
   });
+
+  let lastW = 0, lastH = 0;
+  function notifyResize() {
+    const { w, h } = rectSize();
+    if (w === lastW && h === lastH) return;
+    lastW = w; lastH = h;
+    resizeHandlers.forEach(f => f({ windowWidth: w, windowHeight: h }));
+  }
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(notifyResize).observe(shell);
+  }
+  window.addEventListener('resize', notifyResize);
+  window.addEventListener('orientationchange', () => setTimeout(notifyResize, 120));
 })();
 </script>
 <script>window.module = { exports: {} }; window.exports = window.module.exports;</script>
