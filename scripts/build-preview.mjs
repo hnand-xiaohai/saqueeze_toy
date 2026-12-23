@@ -1,6 +1,7 @@
 // 生成「纯微信小游戏线上试玩版」到 preview-dist/（供 GitHub Pages 部署试玩）
 // 直接运行完全一致的 minigame/game.js 与资源，通过轻量 wx 运行时壳在浏览器中 1:1 模拟微信小游戏容器。
 import { mkdirSync, copyFileSync, readdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -22,14 +23,18 @@ for (const f of readdirSync(join(miniDir, 'thumbs'))) {
   copyFileSync(join(miniDir, 'thumbs', f), join(outDir, 'thumbs', f));
 }
 
-// 预加载 env.bin 为 base64 供同步 readFileSync('env.bin') 使用，保证浏览器端零异步差异
+// 预加载 env.bin 为 base64 供同步 readFileSync('env.bin') 使用，并生成 game.js 内容哈希用于手机浏览器强制防缓存
 const envB64 = readFileSync(join(miniDir, 'env.bin')).toString('base64');
+const buildVer = createHash('sha1').update(readFileSync(join(miniDir, 'game.js'))).digest('hex').slice(0, 8);
 
 const previewHtml = `<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <title>咔嚓捏捏铺 · 微信小游戏试玩版</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
@@ -253,7 +258,7 @@ const previewHtml = `<!doctype html>
 })();
 </script>
 <script>window.module = { exports: {} }; window.exports = window.module.exports;</script>
-<script src="./game.js"></script>
+<script src="./game.js?v=${buildVer}"></script>
 </body>
 </html>
 `;
