@@ -11,57 +11,55 @@ export const TOY_CATEGORIES = [
   { id: 'other', title: '其他' },
 ];
 
-// 首发验收 8 款：前 5 款免费（白桃、菠萝包、烤红薯、脆皮捏捏、史莱姆），后 3 款 20 / 40 / 60 金币解锁
+// 初始免费开放 12 款（覆盖脆皮/球皮/气泡/软泥全部核心手感），其余 20 款 20/40/60 金币免费解锁
 export const LAUNCH_TOY_IDS = [
-  'peach',
-  'pineapple',
-  'sweetpotato',
-  'crisp',
-  'slime',
-  'layer',
-  'burger',
-  'soap',
+  'peach', 'pineapple', 'sweetpotato', 'crisp', 'slime', 'layer', 'burger', 'soap',
+  'fries', 'donut', 'carrot', 'hotdog', 'bread', 'ice', 'egg', 'mango', 'choco', 'melon', 'berry', 'apple', 'citrus',
+  'malt', 'bead', 'pearl', 'brick', 'butter',
+  'fizz', 'fizzO', 'fizzC', 'fizzL',
+  'cake', 'cat',
 ];
 
 export const TOY_CATALOG = [
-  // ── 首发 8 款（launchWave: 1）──
+  // ── 脆皮捏捏（19 款）──
   { id: 'peach',       name: '爆浆白桃',       category: 'crisp', gameplay: 'wax',   launchWave: 1, free: true,  price: 0,  defaultTemp: 'chilled', thumb: 'thumbs/peach.png',       isNew: true,  desc: '结霜冰壳，一按脆裂爆浆' },
   { id: 'pineapple',   name: '酥皮菠萝包',     category: 'crisp', gameplay: 'wax',   launchWave: 1, free: true,  price: 0,  defaultTemp: 'room',    thumb: 'thumbs/pineapple.png',   isNew: true,  desc: '金黄酥壳，落盘可二次碾碎' },
   { id: 'sweetpotato', name: '流心烤红薯',     category: 'crisp', gameplay: 'wax',   launchWave: 1, free: true,  price: 0,  defaultTemp: 'warm',    thumb: 'thumbs/sweetpotato.png', isNew: true,  desc: '整片揭壳，热乎蜜薯流心' },
   { id: 'crisp',       name: '脆皮捏捏',       category: 'crisp', gameplay: 'wax',   launchWave: 1, free: true,  price: 0,  defaultTemp: 'room',    thumb: 'thumbs/crisp.png',       isNew: false, desc: '经典标准脆皮手感' },
-  { id: 'slime',       name: '史莱姆',         category: 'other', gameplay: 'fluid', launchWave: 1, free: true,  price: 0,  defaultTemp: 'room',    thumb: 'thumbs/slime.png',       isNew: false, desc: '流体拉丝，无壳揉捏放松' },
-  { id: 'layer',       name: '多层脆皮捏捏',   category: 'crisp', gameplay: 'wax',   launchWave: 1, free: false, price: 20, defaultTemp: 'chilled', thumb: 'thumbs/layer.png',       isNew: false, desc: '层层剥壳，多段清脆反馈' },
-  { id: 'burger',      name: '汉堡捏捏',       category: 'crisp', gameplay: 'wax',   launchWave: 1, free: false, price: 40, defaultTemp: 'room',    thumb: 'thumbs/burger.png',      isNew: false, desc: '厚实多汁，掌压解压' },
-  { id: 'soap',        name: '肥皂球捏捏',     category: 'other', gameplay: 'soap',  launchWave: 1, free: false, price: 60, defaultTemp: 'room',    thumb: 'thumbs/soap.png',        isNew: false, desc: '捏碎皂球，细腻碎屑声' },
+  { id: 'burger',      name: '汉堡捏捏',       category: 'crisp', gameplay: 'wax',   launchWave: 1, free: true,  price: 0,  defaultTemp: 'room',    thumb: 'thumbs/burger.png',      isNew: false, desc: '厚实多汁，掌压解压' },
+  { id: 'donut',       name: '甜甜圈捏捏',     category: 'crisp', gameplay: 'wax',   launchWave: 1, free: true,  price: 0,  defaultTemp: 'room',    thumb: 'thumbs/donut.png',       desc: '甜美糖霜脆壳' },
+  { id: 'berry',       name: '草莓捏捏',       category: 'crisp', gameplay: 'wax',   launchWave: 1, free: true,  price: 0,  defaultTemp: 'chilled', thumb: 'thumbs/berry.png',       desc: '冰凉脆皮草莓' },
+  { id: 'layer',       name: '多层脆皮捏捏',   category: 'crisp', gameplay: 'wax',   launchWave: 1, free: false, price: 20, defaultTemp: 'chilled', thumb: 'thumbs/layer.png',       desc: '层层剥壳，多段清脆反馈' },
+  { id: 'fries',       name: '薯条捏捏',       category: 'crisp', gameplay: 'wax',   launchWave: 1, free: false, price: 20, defaultTemp: 'room',    thumb: 'thumbs/fries.png',       desc: '香脆金黄薯条壳' },
+  { id: 'bread',       name: '面包捏捏',       category: 'crisp', gameplay: 'wax',   launchWave: 1, free: false, price: 20, defaultTemp: 'room',    thumb: 'thumbs/bread.png',       desc: '松软内芯裹脆蜡' },
+  { id: 'melon',       name: '西瓜捏捏',       category: 'crisp', gameplay: 'wax',   launchWave: 1, free: false, price: 20, defaultTemp: 'chilled', thumb: 'thumbs/melon.png',       desc: '冰镇清脆西瓜片' },
+  { id: 'carrot',      name: '胡萝卜捏捏',     category: 'crisp', gameplay: 'wax',   launchWave: 1, free: false, price: 40, defaultTemp: 'room',    thumb: 'thumbs/carrot.png',      desc: '长条爽脆折断感' },
+  { id: 'hotdog',      name: '热狗捏捏',       category: 'crisp', gameplay: 'wax',   launchWave: 1, free: false, price: 40, defaultTemp: 'room',    thumb: 'thumbs/hotdog.png',      desc: '香肠酱汁脆皮包' },
+  { id: 'ice',         name: '脆皮冰激凌',     category: 'crisp', gameplay: 'wax',   launchWave: 1, free: false, price: 40, defaultTemp: 'chilled', thumb: 'thumbs/ice.png',         desc: '黑巧脆壳雪糕棒' },
+  { id: 'egg',         name: '咸鸭蛋捏捏',     category: 'crisp', gameplay: 'wax',   launchWave: 1, free: false, price: 40, defaultTemp: 'room',    thumb: 'thumbs/egg.png',         desc: '淡青蛋壳爆浆流油' },
+  { id: 'apple',       name: '苹果片捏捏',     category: 'crisp', gameplay: 'wax',   launchWave: 1, free: false, price: 40, defaultTemp: 'room',    thumb: 'thumbs/apple.png',       desc: '分层切片脆皮果' },
+  { id: 'mango',       name: '芒果爆浆捏捏',   category: 'crisp', gameplay: 'wax',   launchWave: 1, free: false, price: 60, defaultTemp: 'chilled', thumb: 'thumbs/mango.png',       desc: '厚蜡大块脆裂爆奶油浆' },
+  { id: 'choco',       name: '巧克力脆球捏捏', category: 'crisp', gameplay: 'wax',   launchWave: 1, free: false, price: 60, defaultTemp: 'chilled', thumb: 'thumbs/choco.png',       desc: '浓郁黑巧脆壳爆浆' },
+  { id: 'citrus',      name: '橙子柠檬片捏捏', category: 'crisp', gameplay: 'wax',   launchWave: 1, free: false, price: 60, defaultTemp: 'chilled', thumb: 'thumbs/citrus.png',      desc: '清爽柑橘分层脆皮' },
 
-  // ── 候补池 24 款（Web 完整保留，双端按真机验收逐批上架，launchWave: 2）──
-  { id: 'fries',  name: '薯条捏捏',         category: 'crisp', gameplay: 'wax',  launchWave: 2, free: false, price: 20, defaultTemp: 'room', thumb: 'thumbs/fries.png' },
-  { id: 'donut',  name: '甜甜圈捏捏',       category: 'crisp', gameplay: 'wax',  launchWave: 2, free: false, price: 20, defaultTemp: 'room', thumb: 'thumbs/donut.png' },
-  { id: 'carrot', name: '胡萝卜捏捏',       category: 'crisp', gameplay: 'wax',  launchWave: 2, free: false, price: 40, defaultTemp: 'room', thumb: 'thumbs/carrot.png' },
-  { id: 'hotdog', name: '热狗捏捏',         category: 'crisp', gameplay: 'wax',  launchWave: 2, free: false, price: 40, defaultTemp: 'room', thumb: 'thumbs/hotdog.png' },
-  { id: 'bread',  name: '面包捏捏',         category: 'crisp', gameplay: 'wax',  launchWave: 2, free: false, price: 20, defaultTemp: 'room', thumb: 'thumbs/bread.png' },
-  { id: 'ice',    name: '脆皮冰激凌',       category: 'crisp', gameplay: 'wax',  launchWave: 2, free: false, price: 40, defaultTemp: 'chilled', thumb: 'thumbs/ice.png' },
-  { id: 'egg',    name: '咸鸭蛋捏捏',       category: 'crisp', gameplay: 'wax',  launchWave: 2, free: false, price: 40, defaultTemp: 'room', thumb: 'thumbs/egg.png' },
-  { id: 'mango',  name: '芒果爆浆捏捏',     category: 'crisp', gameplay: 'wax',  launchWave: 2, free: false, price: 60, defaultTemp: 'chilled', thumb: 'thumbs/mango.png' },
-  { id: 'choco',  name: '巧克力脆球捏捏',   category: 'crisp', gameplay: 'wax',  launchWave: 2, free: false, price: 60, defaultTemp: 'chilled', thumb: 'thumbs/choco.png' },
-  { id: 'melon',  name: '西瓜捏捏',         category: 'crisp', gameplay: 'wax',  launchWave: 2, free: false, price: 20, defaultTemp: 'chilled', thumb: 'thumbs/melon.png' },
-  { id: 'berry',  name: '草莓捏捏',         category: 'crisp', gameplay: 'wax',  launchWave: 2, free: false, price: 20, defaultTemp: 'chilled', thumb: 'thumbs/berry.png' },
-  { id: 'apple',  name: '苹果片捏捏',       category: 'crisp', gameplay: 'wax',  launchWave: 2, free: false, price: 40, defaultTemp: 'room', thumb: 'thumbs/apple.png' },
-  { id: 'citrus', name: '橙子柠檬片捏捏',   category: 'crisp', gameplay: 'wax',  launchWave: 2, free: false, price: 60, defaultTemp: 'chilled', thumb: 'thumbs/citrus.png' },
+  // ── 球皮捏捏（5 款）──
+  { id: 'malt',   name: '麦芽糖捏捏',       category: 'ball',  gameplay: 'soft', launchWave: 1, free: true,  price: 0,  defaultTemp: 'room', thumb: 'thumbs/malt.png',   desc: '透亮拉丝麦芽糖球' },
+  { id: 'bead',   name: '粉珠捏捏',         category: 'ball',  gameplay: 'bead', launchWave: 1, free: true,  price: 0,  defaultTemp: 'room', thumb: 'thumbs/bead.png',   desc: '沙沙粉珠揉捏声' },
+  { id: 'brick',  name: '积木捏捏',         category: 'ball',  gameplay: 'bead', launchWave: 1, free: false, price: 20, defaultTemp: 'room', thumb: 'thumbs/brick.png',  desc: '颗粒积木碰撞手感' },
+  { id: 'pearl',  name: '蓝珠捏捏',         category: 'ball',  gameplay: 'bead', launchWave: 1, free: false, price: 40, defaultTemp: 'room', thumb: 'thumbs/pearl.png',  desc: '大颗蓝珠清脆摩擦' },
+  { id: 'butter', name: '凡士林黄油条捏捏', category: 'ball',  gameplay: 'soft', launchWave: 1, free: false, price: 60, defaultTemp: 'warm', thumb: 'thumbs/butter.png', desc: '丝滑绵密黄油质感' },
 
-  { id: 'malt',   name: '麦芽糖捏捏',       category: 'ball',  gameplay: 'soft', launchWave: 2, free: false, price: 20, defaultTemp: 'room', thumb: 'thumbs/malt.png' },
-  { id: 'bead',   name: '粉珠捏捏',         category: 'ball',  gameplay: 'bead', launchWave: 2, free: false, price: 20, defaultTemp: 'room', thumb: 'thumbs/bead.png' },
-  { id: 'pearl',  name: '蓝珠捏捏',         category: 'ball',  gameplay: 'bead', launchWave: 2, free: false, price: 40, defaultTemp: 'room', thumb: 'thumbs/pearl.png' },
-  { id: 'brick',  name: '积木捏捏',         category: 'ball',  gameplay: 'bead', launchWave: 2, free: false, price: 20, defaultTemp: 'room', thumb: 'thumbs/brick.png' },
-  { id: 'butter', name: '凡士林黄油条捏捏', category: 'ball',  gameplay: 'soft', launchWave: 2, free: false, price: 60, defaultTemp: 'warm', thumb: 'thumbs/butter.png' },
+  // ── 气泡捏捏（4 款）──
+  { id: 'fizz',   name: '碳酸小袋子捏捏',   category: 'fizz',  gameplay: 'fizz', launchWave: 1, free: true,  price: 0,  defaultTemp: 'chilled', thumb: 'thumbs/fizz.png',  desc: '柠檬气泡滋滋作响' },
+  { id: 'fizzO',  name: '橘子气泡水捏捏',   category: 'fizz',  gameplay: 'fizz', launchWave: 1, free: true,  price: 0,  defaultTemp: 'chilled', thumb: 'thumbs/fizzO.png', desc: '橘子汽水按压起泡' },
+  { id: 'fizzC',  name: '可乐气泡水捏捏',   category: 'fizz',  gameplay: 'fizz', launchWave: 1, free: false, price: 20, defaultTemp: 'chilled', thumb: 'thumbs/fizzC.png', desc: '冰爽可乐气泡袋' },
+  { id: 'fizzL',  name: '荔枝气泡水捏捏',   category: 'fizz',  gameplay: 'fizz', launchWave: 1, free: false, price: 40, defaultTemp: 'chilled', thumb: 'thumbs/fizzL.png', desc: '清甜荔枝苏打袋' },
 
-  { id: 'fizz',   name: '碳酸小袋子捏捏',   category: 'fizz',  gameplay: 'fizz', launchWave: 2, free: false, price: 20, defaultTemp: 'chilled', thumb: 'thumbs/fizz.png' },
-  { id: 'fizzO',  name: '橘子气泡水捏捏',   category: 'fizz',  gameplay: 'fizz', launchWave: 2, free: false, price: 20, defaultTemp: 'chilled', thumb: 'thumbs/fizzO.png' },
-  { id: 'fizzC',  name: '可乐气泡水捏捏',   category: 'fizz',  gameplay: 'fizz', launchWave: 2, free: false, price: 20, defaultTemp: 'chilled', thumb: 'thumbs/fizzC.png' },
-  { id: 'fizzL',  name: '荔枝气泡水捏捏',   category: 'fizz',  gameplay: 'fizz', launchWave: 2, free: false, price: 40, defaultTemp: 'chilled', thumb: 'thumbs/fizzL.png' },
-
-  { id: 'cake',   name: '草莓蛋糕',         category: 'other', gameplay: 'soft', launchWave: 2, free: false, price: 20, defaultTemp: 'room', thumb: 'thumbs/cake.png' },
-  { id: 'cat',    name: '奶油小猫',         category: 'other', gameplay: 'soft', launchWave: 2, free: false, price: 20, defaultTemp: 'room', thumb: 'thumbs/cat.png' },
+  // ── 软泥与趣味（4 款）──
+  { id: 'slime',  name: '史莱姆',           category: 'other', gameplay: 'fluid', launchWave: 1, free: true,  price: 0,  defaultTemp: 'room', thumb: 'thumbs/slime.png', desc: '流体拉丝，无壳揉捏放松' },
+  { id: 'cake',   name: '草莓蛋糕',         category: 'other', gameplay: 'soft',  launchWave: 1, free: false, price: 20, defaultTemp: 'room', thumb: 'thumbs/cake.png',  desc: 'Q弹奶油表情蛋糕' },
+  { id: 'cat',    name: '奶油小猫',         category: 'other', gameplay: 'soft',  launchWave: 1, free: false, price: 20, defaultTemp: 'room', thumb: 'thumbs/cat.png',   desc: '软糯表情奶油小猫' },
+  { id: 'soap',   name: '肥皂球捏捏',       category: 'other', gameplay: 'soap',  launchWave: 1, free: false, price: 60, defaultTemp: 'room', thumb: 'thumbs/soap.png',  desc: '捏碎皂球，细腻碎屑声' },
 ];
 
 export const TOY_MAP = Object.fromEntries(TOY_CATALOG.map(t => [t.id, t]));

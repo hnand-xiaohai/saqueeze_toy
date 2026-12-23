@@ -14,7 +14,7 @@ import { getCurrentOrder, getShopLevel } from '../src/game/orders.js';
 // 1. 统一玩具清单与缩略图校验
 const thumbs = new Set(fs.readdirSync('./assets/thumbs').filter(f => f.endsWith('.png')));
 assert.equal(TOY_CATALOG.length, 32);
-assert.equal(getLaunchToys().length, 8);
+assert.equal(getLaunchToys().length, 32);
 assert.equal(validateCatalog(thumbs), true);
 
 // 2. 老存档 v1 -> v2 自动备份与权益无损迁移

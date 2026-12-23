@@ -104,7 +104,8 @@ export function startWxUI({
   const state = {
     title,
     page: 'play',             // 'play' | 'home'
-    homeTab: 'counter',       // 'counter' | 'recipes' | 'studio'
+    homeTab: 'counter',       // 'counter' | 'shelf' | 'recipes' | 'studio'
+    shelfCat: 'all',          // 'all' | 'crisp' | 'ball' | 'fizz' | 'other'
     curToyId: 'peach',
     curTitle: '爆浆白桃',
     curTool: 'poke',
@@ -324,6 +325,12 @@ export function startWxUI({
     },
     switchHomeTab(tab) {
       state.homeTab = tab;
+      state.scrollY = 0;
+      state.scrollVel = 0;
+      dirty = true;
+    },
+    setShelfCategory(cat) {
+      state.shelfCat = cat;
       state.scrollY = 0;
       state.scrollVel = 0;
       dirty = true;

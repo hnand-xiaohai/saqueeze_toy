@@ -166,7 +166,7 @@ export function drawHomeView(ctx) {
 
   const stations = [
     ['counter', 'shop', '柜台'],
-    ['shelf', 'studio', '展柜(8)'],
+    ['shelf', 'studio', `展柜(${ctx.launchToys.length})`],
     ['workshop', 'wand', '淋蜡台'],
     ['recipes', 'recipe', '配方簿'],
   ];
@@ -203,13 +203,28 @@ function drawSubDrawerModal(ctx, dockY) {
 
   drawArtisanCard(g, mx, my, mw, mh, 24, theme, theme.ticket);
 
-  const titleMap = { shelf: '玻璃甜品展柜 · 首发 8 款', recipes: '我的手作配方簿', studio: '小店装潢与设置' };
+  const titleMap = { shelf: `玻璃甜品展柜 · 全 ${launchToys.length} 款`, recipes: '我的手作配方簿', studio: '小店装潢与设置' };
   drawText(g, titleMap[state.homeTab] || '', mx + 18, my + 24, 15, theme.ink, 'left', '900');
   drawPill(g, mx + mw - 62, my + 11, 48, 26, theme.soft);
   drawText(g, '关闭', mx + mw - 38, my + 24, 11, theme.accent, 'center', '800');
   addHit('close_sub', mx + mw - 62, my + 11, 48, 26, () => actions.switchHomeTab('counter'));
 
-  const clipTop = my + 46, clipH = mh - 56;
+  // 展柜顶部分类筛选胶囊（全部 / 脆皮 / 球皮 / 气泡 / 软泥）
+  let clipTop = my + 46;
+  if (state.homeTab === 'shelf') {
+    const cats = [['all', '全部'], ['crisp', '脆皮'], ['ball', '球皮'], ['fizz', '气泡'], ['other', '趣味']];
+    const fw = (mw - 28 - (cats.length - 1) * 6) / cats.length;
+    for (let i = 0; i < cats.length; i++) {
+      const [cid, clbl] = cats[i];
+      const fx = mx + 14 + i * (fw + 6);
+      const on = (state.shelfCat || 'all') === cid;
+      drawPill(g, fx, my + 44, fw, 26, on ? theme.accent : theme.soft);
+      drawText(g, clbl, fx + fw / 2, my + 57, 11, on ? '#fff' : theme.ink, 'center', '800');
+      addHit(`cat_${cid}`, fx, my + 44, fw, 26, () => actions.setShelfCategory(cid));
+    }
+    clipTop = my + 78;
+  }
+  const clipH = mh - (clipTop - my) - 10;
   g.save();
   g.beginPath();
   g.rect(mx + 8, clipTop, mw - 16, clipH);
@@ -221,10 +236,12 @@ function drawSubDrawerModal(ctx, dockY) {
   let y = clipTop + 4 - state.scrollY;
 
   if (state.homeTab === 'shelf') {
+    const activeCat = state.shelfCat || 'all';
+    const filtered = activeCat === 'all' ? launchToys : launchToys.filter(t => t.category === activeCat);
     const cols = mw > 480 ? 4 : mw > 340 ? 3 : 2;
     const gap = 10, cardW = (cw - gap * (cols - 1)) / cols, cardH = cardW + 44;
-    for (let i = 0; i < launchToys.length; i++) {
-      const t = launchToys[i];
+    for (let i = 0; i < filtered.length; i++) {
+      const t = filtered[i];
       const col = i % cols, row = (i / cols) | 0;
       const cx = pad + col * (cardW + gap), cy = y + row * (cardH + gap);
       if (cy + cardH < clipTop - 20 || cy > clipTop + clipH + 20) continue;
@@ -254,7 +271,7 @@ function drawSubDrawerModal(ctx, dockY) {
       }
       addHit(`toy_${t.id}`, cx, cy, cardW, cardH, () => actions.onToyCardTap(t));
     }
-    y += Math.ceil(launchToys.length / cols) * (cardH + gap) + 12;
+    y += Math.ceil(filtered.length / cols) * (cardH + gap) + 12;
   } else if (state.homeTab === 'recipes') {
     for (let i = 0; i < MAX_LOCAL_RECIPES; i++) {
       const r = saveStore.data.recipes[i];
