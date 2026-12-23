@@ -96,12 +96,19 @@ function showToast(msg, ms = 1900) {
   clearTimeout(_toastTimer);
   _toastTimer = setTimeout(() => el.classList.remove('on'), ms);
 }
-function triggerSnapRipple(wx, wy, wz) {
-  const el = document.getElementById('snapRipple');
-  if (!el) return;
+const _tactileListeners = new Set();
+function emitTactile(payload) {
+  for (const fn of _tactileListeners) {
+    try { fn(payload); } catch {}
+  }
+}
+function triggerSnapRipple(wx, wy, wz, kind = 'crack') {
   _projV.set(wx, wy, wz).project(camera);
   const sx = (_projV.x * 0.5 + 0.5) * innerWidth;
   const sy = (-_projV.y * 0.5 + 0.5) * innerHeight;
+  emitTactile({ kind, x: sx, y: sy, tempMode: PRO.tempMode });
+  const el = document.getElementById('snapRipple');
+  if (!el) return;
   el.style.left = sx.toFixed(1) + 'px';
   el.style.top = sy.toFixed(1) + 'px';
   el.classList.remove('pop');
@@ -2131,7 +2138,7 @@ function tryCrushTrayShard(ray) {
     const pan = worldToPan(_trayHit.x, 0.04, _trayHit.z);
     sfx.crack(Math.min(4, crushed + 1), true, pan);
     addShake(0.015);
-    triggerSnapRipple(_trayHit.x, 0.05, _trayHit.z);
+    triggerSnapRipple(_trayHit.x, 0.05, _trayHit.z, 'crush');
     navigator.vibrate?.([8, 12, 6]);
     shellUpdate();
     return true;
@@ -2173,7 +2180,7 @@ function peelWaxAt(pt, hitN, dragVel) {
   const pan = worldToPan(pt.x, pt.y, pt.z);
   sfx.peel(pan);
   addShake(0.016);
-  triggerSnapRipple(pt.x, pt.y, pt.z);
+  triggerSnapRipple(pt.x, pt.y, pt.z, 'peel');
   navigator.vibrate?.([6, 10, 10]);
   updateCrackHud();
 }
@@ -4062,9 +4069,33 @@ function onProgress(fn) {
   _progressListeners.add(fn);
   return () => _progressListeners.delete(fn);
 }
+function onTactile(fn) {
+  _tactileListeners.add(fn);
+  return () => _tactileListeners.delete(fn);
+}
+function setWorkshopPreview(open) {
+  if (!playing) return;
+  if (open) {
+    controls.target.set(0, -0.58, 0);
+    camera.position.set(0, 2.05, 7.1);
+    controls.update();
+  } else {
+    homeCam();
+  }
+}
+function triggerDipAnim() {
+  PRO.dipAnim = 1.0;
+  sfx.wake();
+  sfx.dip();
+}
+function setQuality(tier) {
+  const maxDpr = tier === 'low' ? 1.5 : tier === 'high' ? 2.5 : 2.0;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, maxDpr));
+  renderer.shadowMap.enabled = tier !== 'low';
+}
 
 window.__nie = {
-  PRO, setTempMode, setTray, openDiyStudio, closeDiyStudio, enterToyById, selectTool, setPaused, setDiyRecipe, onProgress, showToast, recorder,
+  PRO, setTempMode, setTray, openDiyStudio, closeDiyStudio, enterToyById, selectTool, setPaused, setDiyRecipe, onProgress, onTactile, setWorkshopPreview, triggerDipAnim, setQuality, showToast, recorder,
   get toyName() { return toyName; },
   get playing() { return playing; },
   peelWaxAt, detachShard, shDet, SO, NSO, FIZZ, get volScale() { return volScale; }, stain, knead, colDir, camera, controls, press, q, pos, vel, fingers, get activity() { return activity; }, N, substep, volumeAndGrad, get V0() { return V0; }, loadToy, advance, sfx, waxSt, WAX, shell, YOLK, SL, MCG, sp, sv, slimeStep, slimeSurface, slimeMesh, bondJ, get pairN() { return pairN; }
