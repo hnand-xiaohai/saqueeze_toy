@@ -1,0 +1,33 @@
+{
+  "description": "咔嚓捏捏铺 - 3D 脆皮解压微信小游戏",
+  "miniprogramRoot": "minigame/",
+  "compileType": "game",
+  "appid": "touristappid",
+  "projectname": "咔嚓捏捏铺",
+  "libVersion": "3.5.8",
+  "setting": {
+    "es6": false,
+    "enhance": false,
+    "postcss": false,
+    "minified": true,
+    "urlCheck": true,
+    "coverView": true,
+    "showShadowRootInWxmlPanel": true,
+    "ignoreUploadUnusedFiles": true
+  },
+  "packOptions": {
+    "ignore": [
+      { "type": "folder", "value": "src" },
+      { "type": "folder", "value": "scripts" },
+      { "type": "folder", "value": "assets" },
+      { "type": "folder", "value": "node_modules" },
+      { "type": "folder", "value": "canvas" }
+    ],
+    "include": []
+  },
+  "editorSetting": {
+    "tabIndent": "insertSpaces",
+    "tabSize": 2
+  },
+  "simulatorPluginLibVersion": {}
+}

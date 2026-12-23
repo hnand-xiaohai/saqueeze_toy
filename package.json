@@ -1,17 +1,18 @@
 {
-  "name": "crispy-squishy-preview",
+  "name": "kacha-nie-wx-minigame",
+  "version": "1.0.0",
   "private": true,
+  "type": "module",
+  "description": "咔嚓捏捏铺 - 纯微信小游戏工程",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "build:wx": "node crispy-squishy-pro/wxapp/build/build.mjs --target=wx",
-    "build:tt": "node crispy-squishy-pro/wxapp/build/build.mjs --target=tt",
-    "build:all": "npm run build && npm run build:wx && npm run build:tt"
+    "build": "node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch",
+    "test": "node scripts/test-core.mjs"
   },
   "dependencies": {
     "three": "0.170.0"
   },
   "devDependencies": {
-    "vite": "7.3.6"
+    "esbuild": "^0.28.2"
   }
 }

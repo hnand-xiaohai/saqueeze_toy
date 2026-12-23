@@ -1,8 +1,8 @@
 node_modules/
-/dist/
 /.ohmygame/local/
 /.ohmygame/cache/
 .env
 .env.*
 !.env.example
 *.log
+project.private.config.json
