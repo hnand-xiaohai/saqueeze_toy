@@ -1,6 +1,5 @@
-// 《咔嚓捏捏铺》商业化微信小游戏总控 UI 层
-// 协调：主游玩场景（play-view）、三标签商业首页（home-view）、粒子/拟声词动效（canvas-kit）、
-// 惯性滚动、按压形变、实时 3D 工坊预览与微信原生生命周期/分享/激励视频。
+// 《咔嚓捏捏铺》原创「治愈手作小店」微信小游戏总控层
+// 整合：顾客轻接单营业、自由解压台、三步淋蜡手作台、60fps 渲染节流与 iPhone 灵动岛四边安全区。
 import * as THREE from 'three';
 import { click, wake, touch as gameTouch, hidden, setVibrate, window as win, innerWidth as W0, innerHeight as H0 } from '../wx/shim.js';
 import { TOY_MAP, getToyMeta } from '../game/catalog.js';
@@ -11,9 +10,9 @@ import {
   decodeRecipeQuery,
   encodeRecipeQuery,
 } from '../game/save.js';
+import { getCurrentOrder } from '../game/orders.js';
 import { createAnalytics } from '../game/analytics.js';
-import { createFirstSessionGuide } from '../game/first-session.js';
-import { UI_THEMES, createFxLayer, drawPill, drawText } from './canvas-kit.js';
+import { ARTISAN_THEMES, createFxLayer, drawPill, drawText } from './artisan-kit.js';
 import { drawPlayStage } from './play-view.js';
 import { drawHomeView } from './home-view.js';
 
@@ -35,14 +34,15 @@ export function startWxUI({
 }) {
   const { renderer, scene } = win.__r;
   const nie = engine || win.__nie;
-  // 2D UI 贴图控制在 1.5x~2x：既保持清晰，又避免 3x 大纹理每帧上传卡顿
   let W = W0, H = H0, s = Math.min(dpr, 1.75);
 
   const saveStore = createSaveStore(wxPlatform.storage);
+  if (!ARTISAN_THEMES[saveStore.data.theme]) {
+    saveStore.data.theme = 'wood';
+    saveStore.persist();
+  }
   const analytics = createAnalytics((ev, props) => wxPlatform.reportEvent(ev, props));
-  const guide = createFirstSessionGuide(saveStore, analytics);
   const fx = createFxLayer();
-
   analytics.track('app_enter', { platform: 'wx' });
 
   // ── 2D UI 叠加层 ──
@@ -69,14 +69,14 @@ export function startWxUI({
 
   let bgTex = null;
   function getTheme() {
-    return UI_THEMES[saveStore.data.theme] || UI_THEMES.pink;
+    return ARTISAN_THEMES[saveStore.data.theme] || ARTISAN_THEMES.wood;
   }
   function apply3DBackground() {
     const th = getTheme();
     const b = canvas2d(); b.width = 4; b.height = 256;
     const c = b.getContext('2d');
     const gr = c.createLinearGradient(0, 0, 0, 256);
-    gr.addColorStop(0, th.bg[0]); gr.addColorStop(0.5, th.bg[1]); gr.addColorStop(1, th.bg[2]);
+    gr.addColorStop(0, th.bg[0]); gr.addColorStop(0.55, th.bg[1]); gr.addColorStop(1, th.bg[2]);
     c.fillStyle = gr; c.fillRect(0, 0, 4, 256);
     const t = new THREE.CanvasTexture(b); t.colorSpace = THREE.SRGBColorSpace;
     if (bgTex) bgTex.dispose();
@@ -97,8 +97,8 @@ export function startWxUI({
 
   const state = {
     title,
-    page: 'play',            // 'play' | 'home'
-    homeTab: 'shop',         // 'shop' | 'recipes' | 'codex'
+    page: 'play',             // 'play' | 'home'
+    homeTab: 'counter',       // 'counter' | 'recipes' | 'studio'
     curToyId: 'peach',
     curTitle: '爆浆白桃',
     curTool: 'poke',
@@ -106,11 +106,13 @@ export function startWxUI({
     curIsWax: true,
     curSessionId: 0,
     curIsDaily: false,
+    activeOrder: null,
+    orderJustCompleted: false,
+    orderCompleteText: '',
     drawerOpen: false,
     workshopOpen: false,
+    workshopStep: 1,          // 1: 挑内芯 | 2: 蘸热蜡 | 3: 撒料速冻
     goldGrantedDraft: false,
-    roundCompleteBanner: false,
-    roundBannerText: '',
     unlockModalToy: null,
     qualityTier: 'mid',
     scrollY: 0,
@@ -151,13 +153,15 @@ export function startWxUI({
     state.curSessionId += 1;
     state.curToyId = toyId;
     state.curIsDaily = !!opts.isDailyTaste;
+    state.activeOrder = opts.order || null;
+    state.orderJustCompleted = false;
+    state.orderCompleteText = '';
     const meta = getToyMeta(toyId);
     state.curTitle = opts.title || (meta ? meta.name : '定制脆皮');
     state.curPct = 0;
     state.curIsWax = meta ? meta.gameplay === 'wax' : true;
     state.drawerOpen = false;
     state.workshopOpen = false;
-    state.roundCompleteBanner = false;
     state.unlockModalToy = null;
     state.page = 'play';
     nie.setPaused?.(false);
@@ -171,8 +175,19 @@ export function startWxUI({
     });
     nie.setWorkshopPreview?.(false);
     nie.selectTool(state.curTool);
-    analytics.track('playable_ready', { toy: toyId, isDailyTaste: state.curIsDaily });
+    analytics.track('playable_ready', { toy: toyId, hasOrder: !!state.activeOrder });
     dirty = true;
+  }
+
+  function startOrder(ord) {
+    openToySession(ord.toy, {
+      title: ord.title,
+      tempMode: ord.tempMode,
+      trayKind: ord.trayKind,
+      diyRecipe: ord.diy || null,
+      isDailyTaste: !!ord.isDailyTaste,
+      order: ord,
+    });
   }
 
   function enterLiveWorkshop() {
@@ -180,10 +195,11 @@ export function startWxUI({
     nie.setPaused?.(false);
     state.drawerOpen = false;
     state.workshopOpen = true;
-    state.roundCompleteBanner = false;
+    state.workshopStep = 1;
+    state.orderJustCompleted = false;
     const clean = sanitizeRecipe(state.draft);
     nie.enterToyById('diy', {
-      title: 'DIY 定制脆皮',
+      title: '淋蜡手作台',
       tempMode: clean.tempMode,
       trayKind: clean.trayKind,
       diyRecipe: clean,
@@ -196,18 +212,16 @@ export function startWxUI({
     if (!query || typeof query !== 'object') return false;
     const shared = decodeRecipeQuery(query);
     if (shared) {
-      guide.start(false);
       openToySession('diy', {
         title: `好友配方 · ${formatRecipeLabel(shared)}`,
         tempMode: shared.tempMode,
         trayKind: shared.trayKind,
         diyRecipe: shared,
       });
-      toast('已载入好友同款配方');
+      toast('已载入好友同款手作配方');
       return true;
     }
     if (query.toy && TOY_MAP[query.toy]) {
-      guide.start(false);
       openToySession(query.toy);
       return true;
     }
@@ -218,20 +232,18 @@ export function startWxUI({
     const clean = sanitizeRecipe(recipe);
     analytics.track('share_click', { shape: clean.shape, layers: clean.waxLayers });
     wxPlatform.shareAppMessage({
-      title: `我的${formatRecipeLabel(clean)}，你会怎么剥？`,
+      title: `我在《${title}》做的${formatRecipeLabel(clean)}，来听它咔嚓裂开！`,
       imageUrl: 'share.jpg',
       query: encodeRecipeQuery(clean),
     });
   }
 
-  // ── 监听 3D 引擎破壳/剥壳/碾碎事件，触发拟声词弹字与涟漪 ──
   nie.onTactile?.(ev => {
     if (state.page !== 'play') return;
     fx.spawnTactile(ev.kind, ev.x, ev.y, ev.tempMode);
     dirty = true;
   });
 
-  // ── 监听进度：首局漏斗 + 单次金币结算 + 庆祝彩带 ──
   nie.onProgress(ev => {
     if (state.page !== 'play' || state.workshopOpen) return;
     state.curIsWax = !!ev.isWax;
@@ -239,42 +251,43 @@ export function startWxUI({
       state.curPct = ev.pct;
       dirty = true;
     }
-    if (ev.isWax) {
-      const prevStage = guide.getSnapshot().stage;
-      const snap = guide.onCrackProgress(ev.toy, ev.pct, ev.tempMode);
-      if (snap.stage !== prevStage) dirty = true;
-    }
-    if (ev.complete && !state.roundCompleteBanner) {
+    const targetPct = state.activeOrder ? (state.activeOrder.targetPct || 80) : (ev.isWax ? 96 : 100);
+    const reached = ev.pct >= targetPct || ev.complete;
+
+    if (reached && !state.orderJustCompleted) {
       const res = saveStore.settleRound(state.curSessionId, state.curIsDaily);
-      state.roundCompleteBanner = true;
+      state.orderJustCompleted = true;
       fx.spawnCelebration(W, H);
       if (res.coinsAdded > 0) fx.spawnCoinPop(W / 2, H * 0.42, res.coinsAdded);
-      if (res.stampAdded) {
+
+      if (state.activeOrder) {
+        state.orderCompleteText = res.coinsAdded > 0
+          ? `${state.activeOrder.customer.name}超满意！+${res.coinsAdded} 金币`
+          : `${state.activeOrder.customer.name}超满意！可继续捏`;
+      } else if (res.stampAdded) {
         analytics.track('daily_stamp', { weekCount: res.weekStamps.count });
-        state.roundBannerText = `试吃盖章！+${res.coinsAdded}币 · 周印章 ${res.weekStamps.count}/3`;
+        state.orderCompleteText = `试吃盖章！+${res.coinsAdded}币 · 周印章 ${res.weekStamps.count}/3`;
       } else if (res.coinsAdded > 0) {
-        state.roundBannerText = `解压达成！+${res.coinsAdded} 金币，换一款捏？`;
+        state.orderCompleteText = `解压达成！+${res.coinsAdded} 金币`;
       } else {
-        state.roundBannerText = '全碎达成！点击托盘碎屑还能继续碾';
+        state.orderCompleteText = '全碎达成！划过托盘还能碾碎蜡片';
       }
       if (res.coinsAdded > 0 || res.stampAdded) {
-        analytics.track('session_complete', { toy: ev.toy, isDailyTaste: state.curIsDaily, coinsAdded: res.coinsAdded });
+        analytics.track('session_complete', { toy: ev.toy, isOrder: !!state.activeOrder, coinsAdded: res.coinsAdded });
       }
       dirty = true;
     }
   });
 
-  // ── 统一交互动作表 ──
   const actions = {
     goHome() {
       state.drawerOpen = false;
       state.workshopOpen = false;
-      state.roundCompleteBanner = false;
+      state.orderJustCompleted = false;
       state.page = 'home';
       state.scrollY = 0;
       state.scrollVel = 0;
       nie.setWorkshopPreview?.(false);
-      // 进入捏捏铺首页时彻底暂停后台 3D 物理与渲染，释放 90% GPU/CPU 确保滑动满帧 60fps
       nie.setPaused?.(true);
       dirty = true;
     },
@@ -283,6 +296,11 @@ export function startWxUI({
       state.scrollY = 0;
       state.scrollVel = 0;
       dirty = true;
+    },
+    startOrder(ord) { startOrder(ord); },
+    startNextOrder() {
+      const next = getCurrentOrder(saveStore.data.squeezeRounds || 0);
+      startOrder(next);
     },
     toggleSound() {
       saveStore.data.sound = !saveStore.data.sound;
@@ -306,7 +324,7 @@ export function startWxUI({
     resetToy() {
       nie.loadToy(state.curToyId);
       state.curPct = 0;
-      state.roundCompleteBanner = false;
+      state.orderJustCompleted = false;
       toast('已复原全新状态');
       dirty = true;
     },
@@ -319,7 +337,7 @@ export function startWxUI({
       nie.setTempMode(next, true);
       saveStore.data.lastTempMode = next;
       saveStore.persist();
-      toast(next === 'chilled' ? '冰箱冰脆 -4°C：壳更脆、音更清亮' : next === 'warm' ? '手温捂热 36°C：黏软醇厚' : '已切换室温 22°C');
+      toast(next === 'chilled' ? '冰箱冰脆 -4°C：更易脆裂、声更清亮' : next === 'warm' ? '手温捂热 36°C：黏软醇厚' : '已切换室温 22°C');
       dirty = true;
     },
     cycleTray() {
@@ -327,11 +345,12 @@ export function startWxUI({
       nie.setTray(next, true);
       saveStore.data.lastTrayKind = next;
       saveStore.persist();
-      toast(`托盘已切换：${next === 'wood' ? '胡桃木盘' : next === 'silicone' ? '硅胶防滑垫' : '釉面陶瓷盘'}`);
+      toast(`托盘已换：${next === 'wood' ? '胡桃木盘' : next === 'silicone' ? '硅胶防滑垫' : '釉面陶瓷盘'}`);
       dirty = true;
     },
     openWorkshop() { enterLiveWorkshop(); },
-    openWorkshopFromHome() { guide.complete(); enterLiveWorkshop(); },
+    openWorkshopFromHome() { enterLiveWorkshop(); },
+    setWorkshopStep(step) { state.workshopStep = step; dirty = true; },
     closeWorkshop() {
       state.workshopOpen = false;
       nie.setWorkshopPreview?.(false);
@@ -339,9 +358,9 @@ export function startWxUI({
     },
     updateDraft(patch) {
       Object.assign(state.draft, patch);
-      const clean = sanitizeRecipe(state.draft);
-      state.draft = clean;
-      nie.setDiyRecipe?.(clean);
+      state.draft = sanitizeRecipe(state.draft);
+      if (patch.trayKind) nie.setTray(patch.trayKind, true);
+      nie.setDiyRecipe?.(state.draft);
       dirty = true;
     },
     async pickWorkshopTopping(v) {
@@ -353,7 +372,7 @@ export function startWxUI({
         saveStore.consumeGoldFoilTrial();
         state.goldGrantedDraft = true;
         actions.updateDraft({ topping: 'gold' });
-        toast(`已使用 1 张金箔体验券（余 ${saveStore.data.goldFoilTrials} 张）`);
+        toast(`已用 1 张金箔券（余 ${saveStore.data.goldFoilTrials} 张）`);
         return;
       }
       const adGate = saveStore.canShowRewardedAd(Date.now(), false);
@@ -378,15 +397,15 @@ export function startWxUI({
       dirty = true;
     },
     saveDraftRecipe() {
-      const clean = sanitizeRecipe({ ...state.draft, tempMode: nie.PRO.tempMode, trayKind: nie.PRO.trayKind });
+      const clean = sanitizeRecipe({ ...state.draft, tempMode: 'chilled', trayKind: state.draft.trayKind });
       saveStore.saveRecipe(clean);
       analytics.track('save_recipe', { shape: clean.shape, layers: clean.waxLayers, topping: clean.topping });
-      toast(`已存入我的配方：${formatRecipeLabel(clean)}`);
+      toast(`已存入配方簿：${formatRecipeLabel(clean)}`);
       dirty = true;
     },
     dipHotWax() {
       nie.triggerDipAnim?.();
-      toast(`蘸热蜡锅完成：${state.draft.waxLayers} 层脆壳已定型`);
+      toast(`蘸热蜡锅定型完成（${state.draft.waxLayers} 层脆壳）`);
       dirty = true;
     },
     chillAndPlay() {
@@ -408,29 +427,9 @@ export function startWxUI({
         waxLayers: state.draft.waxLayers || 2,
       });
     },
-    onGuideCta(action) {
-      if (action === 'select_peel') {
-        state.curTool = 'peel';
-        nie.selectTool('peel');
-        toast('已切换「剥」手势，沿裂缝滑动即可掀开脆皮');
-      } else if (action === 'switch_warm_peach') {
-        guide.onSwitchToWarm();
-        openToySession('peach', { title: '手温白桃', tempMode: 'warm' });
-      } else if (action === 'save_current_recipe') {
-        saveStore.saveRecipe({
-          shape: 'peach', coreStyle: 'burst', waxLayers: 2,
-          tempMode: nie.PRO.tempMode, trayKind: nie.PRO.trayKind, topping: 'sprinkles',
-        });
-        analytics.track('save_recipe', { shape: 'peach', source: 'first_session' });
-        guide.complete();
-        toast('已存入「我的配方」，点左上角「捏捏铺」逛更多！');
-      }
-      dirty = true;
-    },
     playDailyTaste(daily) {
-      guide.complete();
       openToySession(daily.toy, {
-        title: `试吃 · ${daily.title}`,
+        title: `今日试吃 · ${daily.title}`,
         tempMode: daily.tempMode,
         trayKind: daily.trayKind,
         diyRecipe: daily.diy || null,
@@ -441,7 +440,7 @@ export function startWxUI({
       const res = saveStore.claimWeeklyReward(choice);
       if (res.ok) {
         fx.spawnCelebration(W, H);
-        toast(choice === 'gold' ? '已领取 1 张金箔体验券！' : '已解锁本周限定托盘配色！');
+        toast('已领取 1 张金箔体验券！');
         dirty = true;
       }
     },
@@ -451,42 +450,33 @@ export function startWxUI({
         dirty = true;
         return;
       }
-      guide.complete();
       openToySession(toy.id);
     },
-    closeUnlockModal() {
-      state.unlockModalToy = null;
-      dirty = true;
-    },
+    closeUnlockModal() { state.unlockModalToy = null; dirty = true; },
     confirmUnlockToy(toy) {
       const res = saveStore.unlockToy(toy.id);
-      if (!res.ok) {
-        toast(`金币不足，还差 ${res.need} 金币`);
-        return;
-      }
+      if (!res.ok) { toast(`金币不足，还差 ${res.need} 金币`); return; }
       state.unlockModalToy = null;
       fx.spawnCelebration(W, H);
-      toast(`已解锁「${toy.name}」！`);
-      guide.complete();
+      toast(`「${toy.name}」已上架展柜！`);
       openToySession(toy.id);
     },
     playSavedRecipe(r) {
-      guide.complete();
       openToySession('diy', { title: formatRecipeLabel(r), tempMode: r.tempMode, trayKind: r.trayKind, diyRecipe: r });
     },
     shareSavedRecipe(r) { shareRecipeCard(r); },
     setTheme(id) {
-      if (!UI_THEMES[id]) return;
+      if (!ARTISAN_THEMES[id]) return;
       saveStore.data.theme = id;
       saveStore.persist();
       apply3DBackground();
-      toast(`已切换「${UI_THEMES[id].name}」主题`);
+      toast(`小店装潢已换为「${ARTISAN_THEMES[id].name}」`);
       dirty = true;
     },
     setQuality(tier) {
       state.qualityTier = tier;
       nie.setQuality?.(tier);
-      toast(`画质已切至：${tier === 'low' ? '流畅省电' : tier === 'high' ? '极致高清' : '均衡标准'}`);
+      toast(`画质已切至：${tier === 'low' ? '流畅省电' : tier === 'high' ? '高清质感' : '均衡标准'}`);
       dirty = true;
     },
   };
@@ -504,25 +494,24 @@ export function startWxUI({
 
     const viewCtx = {
       g, W, H, topY, topH, safeLeft, safeRight, rightSafe, botPad, theme, state, nie,
-      saveStore, guide, rewardedAd, analytics, launchToys, thumbs,
+      saveStore, rewardedAd, analytics, launchToys, thumbs,
       addHit, pressedId, actions,
     };
 
     if (state.page === 'home') {
       drawHomeView(viewCtx);
-      fx.updateAndDraw(g, dt, W, H, 'room');
+      fx.updateAndDraw(g, dt);
     } else {
-      fx.updateAndDraw(g, dt, W, H, nie.PRO.tempMode);
+      fx.updateAndDraw(g, dt);
       drawPlayStage(viewCtx);
     }
 
-    // 居中奶油提示 Toast
     if (toastText && Date.now() < toastUntil) {
-      const tw = Math.min(W - 36, Math.max(150, toastText.length * 13 + 32));
+      const tw = Math.min(W - safeLeft - safeRight - 16, Math.max(150, toastText.length * 13 + 32));
       const tx = (W - tw) / 2;
-      const ty = topY + topH + 58;
-      drawPill(g, tx, ty, tw, 34, 'rgba(54,32,62,0.88)', 'rgba(255,255,255,0.22)');
-      drawText(g, toastText, W / 2, ty + 17, 12, '#fff', 'center', '700');
+      const ty = topY + topH + 14;
+      drawPill(g, tx, ty, tw, 34, 'rgba(62,38,26,0.9)', 'rgba(255,248,240,0.28)');
+      drawText(g, toastText, W / 2, ty + 17, 12, '#fff9f2', 'center', '700');
     } else if (toastText) {
       toastText = '';
     }
@@ -532,7 +521,7 @@ export function startWxUI({
     dirty = false;
   }
 
-  // ── 触摸分发（带按压形变反馈与首页惯性滚动） ──
+  // ── 触摸分发（按压反馈 + 60fps 惯性滚动） ──
   let dragStartY = 0, lastMoveY = 0, lastMoveT = 0, dragScrollStart = 0;
   let isDraggingHome = false, touchOnUi = false, pendingHit = null;
 
@@ -585,7 +574,6 @@ export function startWxUI({
       return;
     }
 
-    // 触摸判断：实时 3D 工坊在横屏时位于右侧，竖屏时位于底部
     if (type === 'touchstart') {
       touchOnUi = false;
       pendingHit = findHit(x, y);
@@ -596,7 +584,7 @@ export function startWxUI({
         return;
       }
       if (state.workshopOpen) {
-        const inSheet = W > H ? (x > W - Math.min(320, Math.round(W * 0.44))) : (y > H - Math.min(Math.round(H * 0.54), 392));
+        const inSheet = W > H ? (x > W - Math.min(340, Math.round(W * 0.45))) : (y > H - Math.min(Math.round(H * 0.48), 336));
         if (inSheet) { touchOnUi = true; return; }
       }
       analytics.trackOnce('first_touch', 'first_touch', { toy: state.curToyId });
@@ -620,7 +608,6 @@ export function startWxUI({
     const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
     lastFrameTime = now;
 
-    // 首页惯性滚动衰减
     if (state.page === 'home' && !isDraggingHome && Math.abs(state.scrollVel) > 12) {
       state.scrollY += state.scrollVel * dt;
       state.scrollVel *= Math.exp(-6.5 * dt);
@@ -630,7 +617,6 @@ export function startWxUI({
     }
 
     if (toastText && now >= toastUntil) dirty = true;
-    // 粒子/拟声词动画按 24fps 节流上传 2D 纹理，确保 3D 物理与渲染满帧 60fps 零卡顿
     if (dirty) {
       redraw(dt);
       lastFxDrawTime = now;
@@ -646,10 +632,9 @@ export function startWxUI({
     renderer.autoClear = prevAutoClear;
   }
 
-  // ── 初始入口：优先解析微信分享配方卡参数，否则直出 -4°C 结霜白桃 ──
+  // ── 初始入口：优先解析微信分享配方卡，否则直接进入当前顾客订单（首单为蜜桃兔兔 -4°C 结霜白桃） ──
   if (!applyEntryQuery(launchQuery)) {
-    guide.start(true);
-    openToySession('peach', { title: '爆浆白桃', tempMode: 'chilled', trayKind: 'ceramic' });
+    startOrder(getCurrentOrder(saveStore.data.squeezeRounds || 0));
   }
   redraw(0);
 

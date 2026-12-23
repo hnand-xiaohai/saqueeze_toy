@@ -9,6 +9,7 @@ import {
   SAVE_KEY_V1_BACKUP,
 } from '../src/game/save.js';
 import { createFirstSessionGuide } from '../src/game/first-session.js';
+import { getCurrentOrder, getShopLevel } from '../src/game/orders.js';
 
 // 1. 统一玩具清单与缩略图校验
 const thumbs = new Set(fs.readdirSync('./assets/thumbs').filter(f => f.endsWith('.png')));
@@ -71,5 +72,16 @@ assert.equal(guide.start(true).stage, 'await_press');
 assert.equal(guide.onCrackProgress('peach', 12, 'chilled').stage, 'after_crack');
 assert.equal(guide.onCrackProgress('peach', 72, 'chilled').stage, 'offer_warm');
 assert.equal(guide.onSwitchToWarm().stage, 'warm_compare');
+
+// 8. 顾客订单循环与小店等级
+const ord1 = getCurrentOrder(0);
+assert.equal(ord1.toy, 'peach');
+assert.equal(ord1.tempMode, 'chilled');
+assert.equal(ord1.customer.id, 'bunny');
+const ord2 = getCurrentOrder(1);
+assert.equal(ord2.toy, 'peach');
+assert.equal(ord2.tempMode, 'warm');
+assert.equal(getShopLevel(0).level, 1);
+assert.equal(getShopLevel(3).level, 2);
 
 console.log('[test-core] all assertions passed!');
