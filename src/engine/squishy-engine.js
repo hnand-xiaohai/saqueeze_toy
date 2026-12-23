@@ -37,7 +37,7 @@ const TOOLS = {
   palm:  { r: 1.75, keep: 0.45, floor: 0, rate: 1.8, grip: 0, plate: true },   // 平板从上往下压，越压越吃力
   peel:  { r: 0.24, maxDepth: 0.22, floor: 0.06, rate: 11,  grip: 0, peel: true }, // 剥壳：沿蜡壳刮掀，把大块蜡片整片撕下
 };
-const SUBSTEPS = 6, GRAVITY = 6, K_ANCHOR = 150, FINGER_SPEED = 9;
+const SUBSTEPS = 4, GRAVITY = 6, K_ANCHOR = 150, FINGER_SPEED = 9;
 const coarse = matchMedia('(pointer: coarse)').matches;
 // iPad Air 7 (11寸, M3) 逻辑宽≥700 且 GPU 强悍，不降级网格与透射材质；仅小屏手机适度轻量
 const isTablet = coarse && Math.min(screen.width, screen.height) >= 700;
@@ -127,6 +127,8 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.96;
 renderer.shadowMap.enabled = true;
+renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.needsUpdate = true;
 renderer.localClippingEnabled = true;          // 蛋黄浆的液面用裁剪平面切出来
 renderer.shadowMap.type = THREE.PCFShadowMap;
 
@@ -1243,11 +1245,14 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const _shakeOff = new THREE.Vector3();
+let _frameTick = 0;
 function frame(now) {
   if (!playing || PRO.paused) { last = now; requestAnimationFrame(frame); return; }      // 在首页或广告暂停时不模拟、不渲染
   const dt = Math.min((now - last) / 1000, 1 / 30); last = now;
   if (!window.__manual) advance(dt);        // __manual：自动测试时由脚本自己一步步推进，不受浏览器给后台标签页降速的影响
   controls.update(); hintTick(now);
+  // 阴影每 3 帧刷新一次（省去 66% 阴影 Pass 开销，肉眼无感且捏动帧率大幅飙升）
+  if ((++_frameTick % 3) === 0 && renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
   // 破壳微震：仅在渲染瞬间叠加镜头偏移，不干扰 OrbitControls 轨道
   if (PRO.shake > 0.0005) {
     _shakeOff.set((Math.random() - 0.5) * PRO.shake, (Math.random() - 0.5) * PRO.shake, (Math.random() - 0.5) * PRO.shake * 0.5);
@@ -1319,7 +1324,7 @@ function advance(dt) {
       faceU.faceMix.value += ((deepest > 0.12 ? 1 : 0) - faceU.faceMix.value) * (1 - Math.exp(-14 * dt));
       syncMesh();
       if (isWax) {
-        kneadUpdate(dt, activity);
+        if ((_frameTick & 1) === 0) kneadUpdate(dt * 2, activity);
         waxUpdate(dt);
         stepDetachedShards(dt);
         stepCrumbs(dt);
@@ -3585,12 +3590,14 @@ function yolkUpdate(dt) {
   volScale = 1 - YOLK.drain * (gone - YOLK.absorbed / YOLK.total);      // 浆被揉回泥里，泥就又鼓回来
   const soft = activity;                  // slimeStep 会改写 activity（它是给史莱姆的声音用的），这里保住软体自己的值
   slimeAcc += dt; let k = 0;
-  while (SL.n && slimeAcc >= SL.dt && k < 3) { slimeStep(); slimeAcc -= SL.dt; k++; }
-  if (k === 3 || !SL.n) slimeAcc = 0;
+  while (SL.n && slimeAcc >= SL.dt && k < 2) { slimeStep(); slimeAcc -= SL.dt; k++; }
+  if (k === 2 || !SL.n) slimeAcc = 0;
   activity = soft;
   yolkAbsorb(dt, soft);
-  stainUpdate(dt, soft);
-  slimeSurface();
+  if (SL.n) {
+    stainUpdate(dt, soft);
+    slimeSurface();
+  }
 }
 
 const BASE_LOOK = { transmission: 0, thickness: 0, ior: 1.5, sheen: 0.7, attenuationDistance: Infinity };

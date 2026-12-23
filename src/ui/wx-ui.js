@@ -141,10 +141,12 @@ export function startWxUI({
   let toastText = '';
   let toastUntil = 0;
   let dirty = true;
+  let hudDirty = false;
   let hits = [];
   let pressedId = null;
   let lastFrameTime = Date.now();
   let lastFxDrawTime = 0;
+  let lastHudUploadTime = 0;
 
   const thumbs = {};
   for (const t of launchToys) {
@@ -269,7 +271,8 @@ export function startWxUI({
     state.crispCombo = now < state.comboUntil ? state.crispCombo + 1 : 1;
     state.comboUntil = now + 1600;
     fx.spawnTactile(ev.kind, ev.x, ev.y, ev.tempMode);
-    dirty = true;
+    // 捏动期间仅标记 hudDirty，走 90ms 节流合并上传，绝不打断 3D 60fps 物理帧
+    hudDirty = true;
   });
 
   nie.onProgress(ev => {
@@ -277,7 +280,7 @@ export function startWxUI({
     state.curIsWax = !!ev.isWax;
     if (state.curPct !== ev.pct) {
       state.curPct = ev.pct;
-      dirty = true;
+      hudDirty = true;
     }
     const targetPct = state.activeOrder ? (state.activeOrder.targetPct || 80) : (ev.isWax ? 96 : 100);
     const reached = ev.pct >= targetPct || ev.complete;
@@ -646,13 +649,19 @@ export function startWxUI({
     }
 
     if (toastText && now >= toastUntil) dirty = true;
-    if (state.crispCombo > 0 && now >= state.comboUntil) { state.crispCombo = 0; dirty = true; }
+    if (state.crispCombo > 0 && now >= state.comboUntil) { state.crispCombo = 0; hudDirty = true; }
+
+    // 交互点击（dirty）立即重绘 0 延迟；捏动过程中的进度/连击/拟声词合并按 ~12fps（85ms）上传纹理，让 3D 捏动全程稳住 60fps
     if (dirty) {
       redraw(dt);
+      hudDirty = false;
       lastFxDrawTime = now;
-    } else if (fx.hasActive() && now - lastFxDrawTime >= 42) {
+      lastHudUploadTime = now;
+    } else if ((hudDirty || fx.hasActive()) && now - lastHudUploadTime >= 85) {
       redraw((now - lastFxDrawTime) / 1000);
+      hudDirty = false;
       lastFxDrawTime = now;
+      lastHudUploadTime = now;
     }
 
     const prevAutoClear = renderer.autoClear;
