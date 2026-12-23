@@ -35,7 +35,7 @@ export function startWxUI({
 }) {
   const { renderer, scene } = win.__r;
   const nie = engine || win.__nie;
-  let W = W0, H = H0, s = Math.min(dpr, 2);
+  let W = W0, H = H0, s = Math.min(dpr, 3);
 
   const saveStore = createSaveStore(wxPlatform.storage);
   const analytics = createAnalytics((ev, props) => wxPlatform.reportEvent(ev, props));
@@ -87,10 +87,10 @@ export function startWxUI({
   setVibrate(saveStore.data.vibrate);
   if (!saveStore.data.sound) click('sound');
 
-  let topY = menu ? menu.top : 44;
-  let topH = menu ? menu.height : 32;
-  let rightSafe = menu ? (W - menu.left + 10) : 16;
-  let botPad = Math.max(14, safeBottom + 8);
+  let topY = menu ? menu.top : 16;
+  let topH = menu ? Math.max(34, menu.height) : 36;
+  let rightSafe = menu ? (W - menu.left + 10) : 14;
+  let botPad = Math.max(16, safeBottom + 10);
 
   const state = {
     title,
@@ -649,11 +649,11 @@ export function startWxUI({
       if (!newW || !newH) return;
       W = newW;
       H = newH;
-      s = Math.min(newDpr || dpr, 2);
-      topY = newMenu ? newMenu.top : 44;
-      topH = newMenu ? newMenu.height : 32;
-      rightSafe = newMenu ? (W - newMenu.left + 10) : 16;
-      botPad = Math.max(14, newSafeBottom + 8);
+      s = Math.min(newDpr || dpr, 3);
+      topY = newMenu ? newMenu.top : 16;
+      topH = newMenu ? Math.max(34, newMenu.height) : 36;
+      rightSafe = newMenu ? (W - newMenu.left + 10) : 14;
+      botPad = Math.max(16, newSafeBottom + 10);
       cv.width = Math.round(W * s);
       cv.height = Math.round(H * s);
       tex.dispose();

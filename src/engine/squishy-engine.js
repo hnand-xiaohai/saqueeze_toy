@@ -1225,6 +1225,8 @@ document.getElementById('toyTitle').addEventListener('click', () => document.bod
 document.getElementById('cleanExit').addEventListener('click', () => document.body.classList.remove('clean'));
 
 /* ───────────────────────── 主循环 ───────────────────────── */
+let last = performance.now();
+let playing = false;
 function resize() {
   const w = innerWidth, h = innerHeight;
   renderer.setSize(w, h, false);
@@ -1233,11 +1235,11 @@ function resize() {
   const ratio = w / h;
   camera.fov = ratio < 0.65 ? 46 : ratio < 0.95 ? 40 : 34;
   camera.updateProjectionMatrix();
+  if (playing && typeof homeCam === 'function') {
+    homeCam();
+  }
 }
 addEventListener('resize', resize); resize();
-
-let last = performance.now();
-let playing = false;
 const _shakeOff = new THREE.Vector3();
 function frame(now) {
   if (!playing || PRO.paused) { last = now; requestAnimationFrame(frame); return; }      // 在首页或广告暂停时不模拟、不渲染

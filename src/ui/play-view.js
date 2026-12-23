@@ -32,46 +32,52 @@ export function drawPlayStage(ctx) {
     actions,
   } = ctx;
 
-  // ── 1. 顶栏（精准避让微信右上角胶囊） ──
-  const backW = 84;
-  drawPill(g, 12, topY, backW, topH, theme.card, theme.cardBorder, theme.shadow);
-  drawIcon(g, 'shop', 28, topY + topH / 2, 16, theme.accent);
-  drawText(g, '捏捏铺', 62, topY + topH / 2 + 0.5, 13, theme.ink, 'center', '800');
-  addHit('play_back', 12, topY, backW, topH, actions.goHome);
+  // ── 1. 顶栏（精准避让微信右上角胶囊，舒展留白） ──
+  const backW = 88;
+  drawPill(g, 14, topY, backW, topH, theme.card, theme.cardBorder, theme.shadow);
+  drawIcon(g, 'shop', 31, topY + topH / 2, 16, theme.accent);
+  drawText(g, '捏捏铺', 65, topY + topH / 2 + 0.5, 13, theme.ink, 'center', '800');
+  addHit('play_back', 14, topY, backW, topH, actions.goHome);
 
-  const soundW = 36;
+  const soundW = topH;
   const soundX = W - rightSafe - soundW;
   drawPill(g, soundX, topY, soundW, topH, theme.card, theme.cardBorder, theme.shadow);
   drawIcon(g, saveStore.data.sound ? 'soundOn' : 'soundOff', soundX + soundW / 2, topY + topH / 2, 16, theme.ink);
   addHit('play_sound', soundX, topY, soundW, topH, actions.toggleSound);
 
-  const coinW = 74;
+  const coinW = 78;
   const coinX = soundX - coinW - 8;
   drawPill(g, coinX, topY, coinW, topH, theme.card, theme.cardBorder, theme.shadow);
-  drawCoinIcon(g, coinX + 16, topY + topH / 2, 9);
-  drawText(g, String(saveStore.data.coins), coinX + 46, topY + topH / 2 + 0.5, 13, theme.ink, 'center', '800');
+  drawCoinIcon(g, coinX + 17, topY + topH / 2, 9.5);
+  drawText(g, String(saveStore.data.coins), coinX + 49, topY + topH / 2 + 0.5, 13, theme.ink, 'center', '800');
 
-  // ── 2. 玩具名 + 可点击温度胶囊 + 立体进度条 ──
+  // ── 2. 玩具名 + 可点击温度胶囊（数学测量严格居中，零重叠）+ 立体进度条 ──
   if (!state.workshopOpen) {
-    const row2Y = topY + topH + 18;
+    const row2Y = topY + topH + 28;
     const deg = Math.round(nie.PRO.tempC);
     const mode = nie.PRO.tempMode;
-    const tempBg = mode === 'chilled' ? theme.iceSoft : mode === 'warm' ? theme.warmSoft : 'rgba(255,255,255,0.78)';
+    const tempBg = mode === 'chilled' ? theme.iceSoft : mode === 'warm' ? theme.warmSoft : 'rgba(255,255,255,0.84)';
     const tempCol = mode === 'chilled' ? theme.ice : mode === 'warm' ? theme.warm : theme.ink;
     const tempIcon = mode === 'chilled' ? 'snow' : mode === 'warm' ? 'flame' : 'sun';
     const tempText = mode === 'chilled' ? `冰脆 ${deg}°C` : mode === 'warm' ? `捂热 ${deg}°C` : `室温 ${deg}°C`;
 
-    drawText(g, state.curTitle, W / 2 - 44, row2Y, 16, theme.ink, 'center', '900');
+    g.font = '900 18px -apple-system,"PingFang SC","HarmonyOS Sans SC",sans-serif';
+    const titleW = g.measureText(state.curTitle).width;
+    const pillW = 86, pillH = 26, gapTP = 10;
+    const totalW = titleW + gapTP + pillW;
+    const startX = (W - totalW) / 2;
 
-    const pillW = 86, pillH = 24, pillX = W / 2 + 12, pillY = row2Y - 12;
-    drawPill(g, pillX, pillY, pillW, pillH, tempBg, 'rgba(255,255,255,0.9)');
-    drawIcon(g, tempIcon, pillX + 14, row2Y, 13, tempCol);
-    drawText(g, tempText, pillX + 52, row2Y + 0.5, 11, tempCol, 'center', '800');
+    drawText(g, state.curTitle, startX + titleW / 2, row2Y, 18, theme.ink, 'center', '900');
+
+    const pillX = startX + titleW + gapTP, pillY = row2Y - pillH / 2;
+    drawPill(g, pillX, pillY, pillW, pillH, tempBg, 'rgba(255,255,255,0.94)', theme.shadow);
+    drawIcon(g, tempIcon, pillX + 15, row2Y, 13, tempCol);
+    drawText(g, tempText, pillX + 53, row2Y + 0.5, 11, tempCol, 'center', '800');
     addHit('play_temp_badge', pillX, pillY, pillW, pillH, actions.cycleTemp);
 
     // 立体碎裂/揉捏进度条（带 70% 刻度点）
-    const barW = 176, barH = 20, barX = (W - barW) / 2, barY = row2Y + 18;
-    drawPill(g, barX, barY, barW, barH, 'rgba(255,255,255,0.82)', theme.cardBorder, theme.shadow);
+    const barW = 192, barH = 22, barX = (W - barW) / 2, barY = row2Y + 20;
+    drawPill(g, barX, barY, barW, barH, 'rgba(255,255,255,0.86)', theme.cardBorder, theme.shadow);
     const pct = Math.max(0, Math.min(100, state.curPct));
     if (pct > 0) {
       const fw = Math.max(barH, Math.round((barW * pct) / 100));
@@ -85,11 +91,10 @@ export function drawPlayStage(ctx) {
       }
       drawPill(g, barX + 2, barY + 2, Math.max(barH - 4, fw - 4), barH - 4, gr);
     }
-    // 70% 引导里程碑刻度
     if (state.curIsWax && pct < 70) {
       const m70 = barX + Math.round(barW * 0.7);
       g.fillStyle = 'rgba(74,49,79,0.22)';
-      g.fillRect(m70, barY + 4, 1.5, barH - 8);
+      g.fillRect(m70, barY + 5, 1.5, barH - 10);
     }
     const done = state.curIsWax ? pct >= 96 : pct >= 100;
     const progTxt = state.curIsWax ? (done ? '全碎达成!' : `脆壳碎裂 ${pct}%`) : (done ? '揉捏达成!' : `揉捏进度 ${pct}%`);

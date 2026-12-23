@@ -188,6 +188,8 @@ export const document = {
 canvasEl.ownerDocument = document;
 export const window = {
   ...target(winL),
+  AudioContext,
+  webkitAudioContext: AudioContext,
   NIE_SOUNDS: {
     meta: SOUND_META,
     load: n => wxPlatform.readFile('sounds/' + n + '.mp3'),
