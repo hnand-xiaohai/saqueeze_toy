@@ -131,7 +131,7 @@ export function __bakeEnv(renderer, scene, THREE, Room) {
     for (let i = 0; i < b.length; i += 4) { const k = P[b[i+3]]; px[i] = h(b[i] * k); px[i+1] = h(b[i+1] * k); px[i+2] = h(b[i+2] * k); px[i+3] = one; }
     const t = new THREE.DataTexture(px, W, H, THREE.RGBAFormat, THREE.HalfFloatType);
     t.mapping = THREE.CubeUVReflectionMapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.colorSpace = THREE.LinearSRGBColorSpace; t.needsUpdate = true;
-    scene.environment = t; scene.environmentIntensity = 0.88; diag.env = 'pre';
+    scene.environment = t; scene.environmentIntensity = 0.52; diag.env = 'pre';
     return;
   } catch (e) { diag.pre = String(e && e.message || e).slice(0, 30); }
   let rt = null, k = 1, mx = -1, mode = 'H';
@@ -141,7 +141,7 @@ export function __bakeEnv(renderer, scene, THREE, Room) {
   } catch (e) { diag.err = 'env:' + String(e && e.message || e).slice(0, 40); mx = 0; }
   diag.env = mode + mx;
   if (mx === 0 && diag.force !== 'off') { hemi(); diag.env += '>hemi'; return; }
-  scene.environment = rt.texture; scene.environmentIntensity = 0.88 * k;
+  scene.environment = rt.texture; scene.environmentIntensity = 0.52 * k;
 }
 
 const els = {};

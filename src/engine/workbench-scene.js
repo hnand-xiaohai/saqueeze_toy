@@ -71,9 +71,9 @@ function makeTileWallTex(tileHex, groutHex) {
 }
 
 const STUDIO_PALETTES = {
-  wood:   { wood: '#dfbe96', grain: '#8a5933', tile: '#fff8ee', grout: '#ead8c4', wax: 0xffa69e },
-  berry:  { wood: '#ecd1d8', grain: '#b07285', tile: '#fff4f7', grout: '#f0d5df', wax: 0xff8fab },
-  matcha: { wood: '#d9d8be', grain: '#7b8c6b', tile: '#f4fbf5', grout: '#d2e5d7', wax: 0x95d5b2 },
+  wood:   { wood: '#b88658', grain: '#5c371c', tile: '#ede0cf', grout: '#cdb79e', wax: 0xf0786c },
+  berry:  { wood: '#c99ba8', grain: '#7a4557', tile: '#f2dfe6', grout: '#d6b4c2', wax: 0xef6c8e },
+  matcha: { wood: '#a9ae8c', grain: '#515e43', tile: '#e0eee3', grout: '#b8d1be', wax: 0x62b88c },
 };
 
 export function createWorkbenchEnvironment(scene) {

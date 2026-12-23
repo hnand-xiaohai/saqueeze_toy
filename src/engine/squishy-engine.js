@@ -125,7 +125,7 @@ const canvas = document.getElementById('stage');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.04;
+renderer.toneMappingExposure = 0.96;
 renderer.shadowMap.enabled = true;
 renderer.localClippingEnabled = true;          // 蛋黄浆的液面用裁剪平面切出来
 renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -137,15 +137,15 @@ __bakeEnv(renderer, scene, THREE, RoomEnvironment);
 const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 50);
 camera.position.set(0, 1.9, 5.9);
 
-const key = new THREE.DirectionalLight(0xfff6ec, 2.65);
-key.position.set(-2.5, 5, 3.5);
+const key = new THREE.DirectionalLight(0xfff8f0, 2.05);
+key.position.set(-2.8, 5.2, 3.2);
 key.castShadow = true;
 key.shadow.mapSize.set(512, 512);
 Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 1, far: 12 });
-key.shadow.bias = -0.0005; key.shadow.normalBias = 0.03;
+key.shadow.bias = -0.0005; key.shadow.normalBias = 0.025;
 scene.add(key);
-const rim = new THREE.DirectionalLight(0xffe4cc, 1.05); rim.position.set(3, 2.2, -3); scene.add(rim);
-const hemi = new THREE.HemisphereLight(0xfffaf4, 0xd4bea8, 0.28); scene.add(hemi);
+const rim = new THREE.DirectionalLight(0xffead6, 0.85); rim.position.set(3.2, 2.4, -3.2); scene.add(rim);
+const hemi = new THREE.HemisphereLight(0xfff5ea, 0x6e4f3a, 0.22); scene.add(hemi);
 const workbench = createWorkbenchEnvironment(scene);
 
 // 托盘（支持陶瓷盘 / 胡桃木板 / 硅胶垫材质与声学切换）
@@ -1747,8 +1747,8 @@ function waxInit() {
    · 碎了：每块小碎片各自是一个刚体，跟着自己中心处的黏土平移、倾斜。
    蜡板是硬的、黏土是软的，所以黏土一变形，相邻蜡板之间就真的错开、翘起、露出缝，从侧面能看到蜡的厚度。 */
 const SHELL = { t: 0.055, sink: 0.03, rings: 3, seg: 0.085 };
-const shellMat = new THREE.MeshPhysicalMaterial({ vertexColors: true, color: 0xfffaf5, roughness: 0.22, clearcoat: 0.9, clearcoatRoughness: 0.1,
-  transmission: 0, thickness: 0, ior: 1.44 });   // 关闭高开销双遍 transmission FBO，用高光清漆+半透实现更清晰且满帧 60fps 的脆蜡质感
+const shellMat = new THREE.MeshPhysicalMaterial({ vertexColors: true, color: 0xfffaf5, roughness: 0.14, clearcoat: 1.0, clearcoatRoughness: 0.06,
+  envMapIntensity: 1.15, transmission: 0, thickness: 0, ior: 1.48 });   // 锐利清透脆蜡高光，彻底消除发白朦胧感
 const shell = new THREE.Mesh(new THREE.BufferGeometry(), shellMat);
 shell.castShadow = true; shell.receiveShadow = true; shell.frustumCulled = false; shell.visible = false; scene.add(shell);
 // 手机上半透明的蜡壳用的是普通的透明混合。每块蜡片是一块有侧壁的立体板，透明混合会把板和板之间的侧壁也画出来，
@@ -2325,23 +2325,21 @@ function applyShellTempLook() {
   if (!toy || !toy.wax) return;
   const tn = tempNorm(); // -1 冷藏 ↔ +1 捂热
   _baseShellCol.set(toy.shellColor || 0xfffaf5);
-  if (tn < 0) _baseShellCol.lerp(_frostCol, -tn * 0.24);
+  if (tn < 0) _baseShellCol.lerp(_frostCol, -tn * 0.10);
   shellMat.color.copy(_baseShellCol);
   const clear = toy.clear || 0;
-  const baseRough = clear ? 0.34 : 0.3;
-  // 冷藏略带白霜磨砂感，捂热表面微微出油发亮
-  shellMat.roughness = Math.max(0.12, Math.min(0.45, baseRough * 0.78 + (tn < 0 ? -tn * 0.08 : -tn * 0.06)));
-  shellMat.clearcoat = tn < 0 ? 0.95 : tn > 0 ? 0.55 : 0.78;
-  shellMat.clearcoatRoughness = tn < 0 ? 0.08 : 0.16;
-  shellMat.sheen = tn < 0 ? 0.45 * (-tn) : 0;
-  shellMat.sheenColor = _frostCol;
+  // 去掉发灰的白色 sheen 雾感，改用锐利清漆高光 + 低粗糙度表现冰脆/釉面清晰度
+  shellMat.roughness = tn < 0 ? 0.11 : tn > 0 ? 0.24 : 0.15;
+  shellMat.clearcoat = 1.0;
+  shellMat.clearcoatRoughness = tn < 0 ? 0.05 : tn > 0 ? 0.14 : 0.08;
+  shellMat.sheen = 0;
   shellMat.transmission = 0;
-  const wantTrans = clear > 0.25;
+  const wantTrans = clear > 0.3;
   if (shellMat.transparent !== wantTrans) {
     shellMat.transparent = wantTrans;
     shellMat.needsUpdate = true;
   }
-  shellMat.opacity = wantTrans ? Math.max(0.72, 1 - clear * 0.36) : 1.0;
+  shellMat.opacity = wantTrans ? Math.max(0.78, 1 - clear * 0.28) : 1.0;
 }
 
 function waxReset() {
