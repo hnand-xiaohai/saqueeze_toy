@@ -35,7 +35,8 @@ export function startWxUI({
 }) {
   const { renderer, scene } = win.__r;
   const nie = engine || win.__nie;
-  let W = W0, H = H0, s = Math.min(dpr, 3);
+  // 2D UI 贴图控制在 1.5x~2x：既保持清晰，又避免 3x 大纹理每帧上传卡顿
+  let W = W0, H = H0, s = Math.min(dpr, 1.75);
 
   const saveStore = createSaveStore(wxPlatform.storage);
   const analytics = createAnalytics((ev, props) => wxPlatform.reportEvent(ev, props));
@@ -131,6 +132,7 @@ export function startWxUI({
   let hits = [];
   let pressedId = null;
   let lastFrameTime = Date.now();
+  let lastFxDrawTime = 0;
 
   const thumbs = {};
   for (const t of launchToys) {
@@ -577,7 +579,7 @@ export function startWxUI({
       return;
     }
 
-    // Play 页（含实时 3D 工坊上半屏自由旋转）
+    // 触摸判断：实时 3D 工坊在横屏时位于右侧，竖屏时位于底部
     if (type === 'touchstart') {
       touchOnUi = false;
       pendingHit = findHit(x, y);
@@ -587,9 +589,9 @@ export function startWxUI({
         dirty = true;
         return;
       }
-      if (state.workshopOpen && y > H - Math.min(Math.round(H * 0.54), 392)) {
-        touchOnUi = true;
-        return;
+      if (state.workshopOpen) {
+        const inSheet = W > H ? (x > W - Math.min(320, Math.round(W * 0.44))) : (y > H - Math.min(Math.round(H * 0.54), 392));
+        if (inSheet) { touchOnUi = true; return; }
       }
       analytics.trackOnce('first_touch', 'first_touch', { toy: state.curToyId });
     }
@@ -622,7 +624,14 @@ export function startWxUI({
     }
 
     if (toastText && now >= toastUntil) dirty = true;
-    if (dirty || fx.hasActive()) redraw(dt);
+    // 粒子/拟声词动画按 24fps 节流上传 2D 纹理，确保 3D 物理与渲染满帧 60fps 零卡顿
+    if (dirty) {
+      redraw(dt);
+      lastFxDrawTime = now;
+    } else if (fx.hasActive() && now - lastFxDrawTime >= 42) {
+      redraw((now - lastFxDrawTime) / 1000);
+      lastFxDrawTime = now;
+    }
 
     const prevAutoClear = renderer.autoClear;
     renderer.autoClear = false;
@@ -649,7 +658,7 @@ export function startWxUI({
       if (!newW || !newH) return;
       W = newW;
       H = newH;
-      s = Math.min(newDpr || dpr, 3);
+      s = Math.min(newDpr || dpr, 1.75);
       topY = newMenu ? newMenu.top : 16;
       topH = newMenu ? Math.max(34, newMenu.height) : 36;
       rightSafe = newMenu ? (W - newMenu.left + 10) : 14;

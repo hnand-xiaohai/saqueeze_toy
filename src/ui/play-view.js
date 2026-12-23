@@ -32,11 +32,13 @@ export function drawPlayStage(ctx) {
     actions,
   } = ctx;
 
-  // ── 1. 顶栏（精准避让微信右上角胶囊，舒展留白） ──
-  const backW = 88;
+  const isLand = W > H;
+
+  // ── 1. 顶栏（横屏单行舒展排布；竖屏双行避让微信胶囊） ──
+  const backW = 86;
   drawPill(g, 14, topY, backW, topH, theme.card, theme.cardBorder, theme.shadow);
   drawIcon(g, 'shop', 31, topY + topH / 2, 16, theme.accent);
-  drawText(g, '捏捏铺', 65, topY + topH / 2 + 0.5, 13, theme.ink, 'center', '800');
+  drawText(g, '捏捏铺', 64, topY + topH / 2 + 0.5, 13, theme.ink, 'center', '800');
   addHit('play_back', 14, topY, backW, topH, actions.goHome);
 
   const soundW = topH;
@@ -45,15 +47,13 @@ export function drawPlayStage(ctx) {
   drawIcon(g, saveStore.data.sound ? 'soundOn' : 'soundOff', soundX + soundW / 2, topY + topH / 2, 16, theme.ink);
   addHit('play_sound', soundX, topY, soundW, topH, actions.toggleSound);
 
-  const coinW = 78;
+  const coinW = 76;
   const coinX = soundX - coinW - 8;
   drawPill(g, coinX, topY, coinW, topH, theme.card, theme.cardBorder, theme.shadow);
-  drawCoinIcon(g, coinX + 17, topY + topH / 2, 9.5);
-  drawText(g, String(saveStore.data.coins), coinX + 49, topY + topH / 2 + 0.5, 13, theme.ink, 'center', '800');
+  drawCoinIcon(g, coinX + 16, topY + topH / 2, 9);
+  drawText(g, String(saveStore.data.coins), coinX + 47, topY + topH / 2 + 0.5, 13, theme.ink, 'center', '800');
 
-  // ── 2. 玩具名 + 可点击温度胶囊（数学测量严格居中，零重叠）+ 立体进度条 ──
   if (!state.workshopOpen) {
-    const row2Y = topY + topH + 28;
     const deg = Math.round(nie.PRO.tempC);
     const mode = nie.PRO.tempMode;
     const tempBg = mode === 'chilled' ? theme.iceSoft : mode === 'warm' ? theme.warmSoft : 'rgba(255,255,255,0.84)';
@@ -61,54 +61,139 @@ export function drawPlayStage(ctx) {
     const tempIcon = mode === 'chilled' ? 'snow' : mode === 'warm' ? 'flame' : 'sun';
     const tempText = mode === 'chilled' ? `冰脆 ${deg}°C` : mode === 'warm' ? `捂热 ${deg}°C` : `室温 ${deg}°C`;
 
-    g.font = '900 18px -apple-system,"PingFang SC","HarmonyOS Sans SC",sans-serif';
-    const titleW = g.measureText(state.curTitle).width;
-    const pillW = 86, pillH = 26, gapTP = 10;
-    const totalW = titleW + gapTP + pillW;
-    const startX = (W - totalW) / 2;
-
-    drawText(g, state.curTitle, startX + titleW / 2, row2Y, 18, theme.ink, 'center', '900');
-
-    const pillX = startX + titleW + gapTP, pillY = row2Y - pillH / 2;
-    drawPill(g, pillX, pillY, pillW, pillH, tempBg, 'rgba(255,255,255,0.94)', theme.shadow);
-    drawIcon(g, tempIcon, pillX + 15, row2Y, 13, tempCol);
-    drawText(g, tempText, pillX + 53, row2Y + 0.5, 11, tempCol, 'center', '800');
-    addHit('play_temp_badge', pillX, pillY, pillW, pillH, actions.cycleTemp);
-
-    // 立体碎裂/揉捏进度条（带 70% 刻度点）
-    const barW = 192, barH = 22, barX = (W - barW) / 2, barY = row2Y + 20;
-    drawPill(g, barX, barY, barW, barH, 'rgba(255,255,255,0.86)', theme.cardBorder, theme.shadow);
     const pct = Math.max(0, Math.min(100, state.curPct));
-    if (pct > 0) {
-      const fw = Math.max(barH, Math.round((barW * pct) / 100));
-      const gr = g.createLinearGradient(barX, barY, barX + fw, barY);
-      if (pct >= 96) {
-        gr.addColorStop(0, '#ffd166');
-        gr.addColorStop(1, '#f59e0b');
-      } else {
-        gr.addColorStop(0, theme.accentLight);
-        gr.addColorStop(1, theme.accent);
-      }
-      drawPill(g, barX + 2, barY + 2, Math.max(barH - 4, fw - 4), barH - 4, gr);
-    }
-    if (state.curIsWax && pct < 70) {
-      const m70 = barX + Math.round(barW * 0.7);
-      g.fillStyle = 'rgba(74,49,79,0.22)';
-      g.fillRect(m70, barY + 5, 1.5, barH - 10);
-    }
     const done = state.curIsWax ? pct >= 96 : pct >= 100;
-    const progTxt = state.curIsWax ? (done ? '全碎达成!' : `脆壳碎裂 ${pct}%`) : (done ? '揉捏达成!' : `揉捏进度 ${pct}%`);
-    drawText(g, progTxt, W / 2, barY + barH / 2 + 0.5, 11, pct > 46 ? '#fff' : theme.ink, 'center', '800');
+    const progTxt = state.curIsWax ? (done ? '全碎达成!' : `脆壳 ${pct}%`) : (done ? '揉捏达成!' : `揉捏 ${pct}%`);
+
+    if (isLand) {
+      // 横屏顶栏居中：标题 + 温度胶囊 + 进度条一行搞定，中间 3D 区域完全留空
+      const cy = topY + topH / 2;
+      g.font = '900 16px -apple-system,"PingFang SC",sans-serif';
+      const tw = g.measureText(state.curTitle).width;
+      const pillW = 84, barW = 128, gap = 10;
+      const sx = (W - (tw + pillW + barW + gap * 2)) / 2;
+
+      drawText(g, state.curTitle, sx + tw / 2, cy, 16, theme.ink, 'center', '900');
+
+      const px = sx + tw + gap, py = cy - 13;
+      drawPill(g, px, py, pillW, 26, tempBg, 'rgba(255,255,255,0.92)');
+      drawIcon(g, tempIcon, px + 14, cy, 13, tempCol);
+      drawText(g, tempText, px + 51, cy + 0.5, 11, tempCol, 'center', '800');
+      addHit('play_temp_badge', px, py, pillW, 26, actions.cycleTemp);
+
+      const bx = px + pillW + gap, by = cy - 11;
+      drawPill(g, bx, by, barW, 22, 'rgba(255,255,255,0.86)', theme.cardBorder);
+      if (pct > 0) {
+        const fw = Math.max(22, Math.round((barW * pct) / 100));
+        drawPill(g, bx + 2, by + 2, Math.max(18, fw - 4), 18, pct >= 96 ? '#f59e0b' : theme.accent);
+      }
+      drawText(g, progTxt, bx + barW / 2, cy + 0.5, 11, pct > 46 ? '#fff' : theme.ink, 'center', '800');
+    } else {
+      // 竖屏第二行：标题 + 温度胶囊 + 下方进度条
+      const row2Y = topY + topH + 26;
+      g.font = '900 18px -apple-system,"PingFang SC","HarmonyOS Sans SC",sans-serif';
+      const titleW = g.measureText(state.curTitle).width;
+      const pillW = 86, pillH = 26, gapTP = 10;
+      const startX = (W - (titleW + gapTP + pillW)) / 2;
+
+      drawText(g, state.curTitle, startX + titleW / 2, row2Y, 18, theme.ink, 'center', '900');
+
+      const pillX = startX + titleW + gapTP, pillY = row2Y - pillH / 2;
+      drawPill(g, pillX, pillY, pillW, pillH, tempBg, 'rgba(255,255,255,0.94)', theme.shadow);
+      drawIcon(g, tempIcon, pillX + 15, row2Y, 13, tempCol);
+      drawText(g, tempText, pillX + 53, row2Y + 0.5, 11, tempCol, 'center', '800');
+      addHit('play_temp_badge', pillX, pillY, pillW, pillH, actions.cycleTemp);
+
+      const barW = 192, barH = 22, barX = (W - barW) / 2, barY = row2Y + 20;
+      drawPill(g, barX, barY, barW, barH, 'rgba(255,255,255,0.86)', theme.cardBorder, theme.shadow);
+      if (pct > 0) {
+        const fw = Math.max(barH, Math.round((barW * pct) / 100));
+        drawPill(g, barX + 2, barY + 2, Math.max(barH - 4, fw - 4), barH - 4, pct >= 96 ? '#f59e0b' : theme.accent);
+      }
+      if (state.curIsWax && pct < 70) {
+        g.fillStyle = 'rgba(74,49,79,0.22)';
+        g.fillRect(barX + Math.round(barW * 0.7), barY + 5, 1.5, barH - 10);
+      }
+      drawText(g, progTxt, W / 2, barY + barH / 2 + 0.5, 11, pct > 46 ? '#fff' : theme.ink, 'center', '800');
+    }
   } else {
-    // 实时工坊预览模式：顶部只留轻量提示条，把整个上半屏留给 3D 玩具实时预览
-    const tipY = topY + topH + 16;
-    drawPill(g, (W - 196) / 2, tipY - 12, 196, 24, 'rgba(255,255,255,0.86)', theme.cardBorder);
-    drawText(g, '实时 3D 预览 · 可旋转查看', W / 2, tipY, 11, theme.sub, 'center', '700');
     drawLiveWorkshopSheet(ctx);
     return;
   }
 
-  // ── 3. 底部拇指区操作坞（戳/捏/压/剥 + 重置 + 更多） ──
+  // ── 3. 横屏：左右竖向人体工学手势栏；竖屏：底部拇指区操作坞 ──
+  if (isLand) {
+    const railW = 62, btnH = 54, railH = btnH * 4 + 16;
+    const railY = Math.max(topY + topH + 12, (H - railH) / 2);
+
+    // 左侧：戳 / 捏 / 压 / 剥
+    drawCard(g, 14, railY, railW, railH, 22, theme);
+    for (let i = 0; i < TOOLS.length; i++) {
+      const [id, label] = TOOLS[i];
+      const by = railY + 8 + i * btnH;
+      const on = state.curTool === id;
+      const hitId = `tool_${id}`;
+      const isPressed = pressedId === hitId;
+      if (on) {
+        drawJellyButton(g, 20, by + 2, railW - 12, btnH - 6, 15, {
+          topColor: theme.accentLight, botColor: theme.accent, lipColor: theme.accentDark, pressed: isPressed,
+        });
+      }
+      const fg = on ? '#fff' : theme.ink;
+      drawIcon(g, id, 14 + railW / 2, by + 20, 19, fg);
+      drawText(g, label, 14 + railW / 2, by + 40, 11, fg, 'center', '800');
+      addHit(hitId, 14, by, railW, btnH, () => actions.selectTool(id));
+    }
+
+    // 右侧：复原 / 托盘 / 工坊 / 分享
+    const rx = W - 14 - railW;
+    drawCard(g, rx, railY, railW, railH, 22, theme);
+    const rightItems = [
+      { id: 'play_reset', icon: 'reset', label: '复原', fn: actions.resetToy },
+      { id: 'dr_tray', icon: 'codex', label: nie.PRO.trayKind === 'wood' ? '木盘' : nie.PRO.trayKind === 'silicone' ? '硅胶' : '瓷盘', fn: actions.cycleTray },
+      { id: 'dr_diy', icon: 'wand', label: '工坊', fn: actions.openWorkshop, accent: true },
+      { id: 'dr_share', icon: 'share', label: '分享', fn: actions.shareCurrent },
+    ];
+    for (let i = 0; i < rightItems.length; i++) {
+      const it = rightItems[i];
+      const by = railY + 8 + i * btnH;
+      const fg = it.accent ? theme.accent : theme.ink;
+      drawIcon(g, it.icon, rx + railW / 2, by + 20, 18, fg);
+      drawText(g, it.label, rx + railW / 2, by + 40, 11, fg, 'center', '700');
+      addHit(it.id, rx, by, railW, btnH, it.fn);
+    }
+
+    // 横屏底部轻引导或全碎条
+    const footY = H - 54;
+    if (state.roundCompleteBanner) {
+      const bw = Math.min(W - 180, 340), bh = 44, bx = (W - bw) / 2;
+      drawCard(g, bx, footY, bw, bh, 22, theme, 'rgba(255,252,245,0.96)');
+      drawCoinIcon(g, bx + 20, footY + bh / 2, 10);
+      drawText(g, state.roundBannerText || '全碎达成！', bx + 38, footY + bh / 2, 12, theme.ink, 'left', '800');
+      drawJellyButton(g, bx + bw - 78, footY + 6, 70, 30, 15, {
+        topColor: theme.accentLight, botColor: theme.accent, lipColor: theme.accentDark, text: '换新款', fontSize: 11,
+      });
+      addHit('banner_shop', bx + bw - 78, footY + 6, 70, 32, actions.goHome);
+      return;
+    }
+    const snap = guide.getSnapshot();
+    if (snap.active && snap.promptText) {
+      const gw = Math.min(W - 180, 360), gh = 40, gx = (W - gw) / 2;
+      drawCard(g, gx, footY, gw, gh, 20, theme, 'rgba(255,255,255,0.94)');
+      if (snap.ctaLabel) {
+        drawText(g, snap.promptText.slice(0, 16) + '…', gx + 14, footY + gh / 2, 12, theme.ink, 'left', '700');
+        drawJellyButton(g, gx + gw - 108, footY + 5, 100, 28, 14, {
+          topColor: theme.accentLight, botColor: theme.accent, lipColor: theme.accentDark, text: snap.ctaLabel, fontSize: 11,
+        });
+        addHit('guide_cta', gx + gw - 108, footY + 5, 100, 30, () => actions.onGuideCta(snap.ctaAction));
+      } else {
+        drawText(g, snap.promptText, W / 2, footY + gh / 2, 12, theme.accent, 'center', '800');
+      }
+    }
+    return;
+  }
+
+  // ── 竖屏底部拇指区操作坞（戳/捏/压/剥 + 重置 + 更多） ──
   const dockH = 62;
   const dockY = H - botPad - dockH;
   const dockX = 12, dockW = W - 24;
@@ -223,31 +308,23 @@ export function drawPlayStage(ctx) {
 function drawLiveWorkshopSheet(ctx) {
   const { g, W, H, botPad, theme, state, saveStore, rewardedAd, addHit, pressedId, actions } = ctx;
   const draft = state.draft;
-  const sheetH = Math.min(Math.round(H * 0.54), 392);
-  const sy = H - sheetH;
+  const isLand = W > H;
+  const panelW = isLand ? Math.min(320, Math.round(W * 0.44)) : W;
+  const panelX = isLand ? W - panelW : 0;
+  const sheetH = isLand ? H : Math.min(Math.round(H * 0.54), 392);
+  const sy = isLand ? 0 : H - sheetH;
 
-  // 底部圆角奶油半屏抽屉
-  g.save();
-  g.shadowColor = 'rgba(60,30,70,0.18)';
-  g.shadowBlur = 24;
-  g.shadowOffsetY = -6;
-  rrect(g, 0, sy, W, sheetH + 24, 26);
+  rrect(g, panelX, sy, panelW, sheetH + (isLand ? 0 : 24), isLand ? 0 : 26);
   g.fillStyle = 'rgba(255,252,255,0.97)';
   g.fill();
-  g.restore();
 
-  // 顶部拖动条与标题
-  rrect(g, (W - 38) / 2, sy + 8, 38, 4, 2);
-  g.fillStyle = 'rgba(74,49,79,0.18)';
-  g.fill();
+  drawText(g, 'DIY 淋蜡工坊', panelX + 18, sy + 28, 15, theme.ink, 'left', '900');
+  drawPill(g, panelX + panelW - 68, sy + 15, 54, 26, theme.soft);
+  drawText(g, '完成', panelX + panelW - 41, sy + 28, 12, theme.accent, 'center', '800');
+  addHit('ws_close', panelX + panelW - 68, sy + 15, 54, 26, actions.closeWorkshop);
 
-  drawText(g, 'DIY 淋蜡工坊', 18, sy + 30, 16, theme.ink, 'left', '900');
-  drawPill(g, W - 70, sy + 17, 54, 26, theme.soft);
-  drawText(g, '完成', W - 43, sy + 30, 12, theme.accent, 'center', '800');
-  addHit('ws_close', W - 70, sy + 17, 54, 26, actions.closeWorkshop);
-
-  const pad = 16, cw = W - pad * 2;
-  let y = sy + 54;
+  const pad = panelX + 16, cw = panelW - 32;
+  let y = sy + 50;
 
   const drawSegment = (label, opts, curVal, onPick) => {
     drawText(g, label, pad, y, 11, theme.sub, 'left', '700');

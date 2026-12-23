@@ -122,7 +122,7 @@ function addShake(amount) {
 /* ───────────────────────── 渲染基础 ───────────────────────── */
 const canvas = document.getElementById('stage');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: false });
-renderer.setPixelRatio(Math.min(devicePixelRatio, isTablet ? 2.5 : 3));      // iPad Air Retina 与手机高分屏均保持清晰与高帧率
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));      // 兼顾高分屏清晰度与 60 FPS 流畅帧率
 renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.toneMappingExposure = 1.07;
 renderer.shadowMap.enabled = true;
@@ -139,7 +139,7 @@ camera.position.set(0, 1.9, 5.9);
 const key = new THREE.DirectionalLight(0xfff4ea, 2.25);
 key.position.set(-2.5, 5, 3.5);
 key.castShadow = true;
-key.shadow.mapSize.set(isLowEndPhone ? 1024 : 2048, isLowEndPhone ? 1024 : 2048);
+key.shadow.mapSize.set(1024, 1024);
 Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 1, far: 12 });
 key.shadow.bias = -0.0004; key.shadow.normalBias = 0.03; key.shadow.radius = 5;
 scene.add(key);
@@ -4078,8 +4078,15 @@ function onTactile(fn) {
 function setWorkshopPreview(open) {
   if (!playing) return;
   if (open) {
-    controls.target.set(0, -0.58, 0);
-    camera.position.set(0, 2.05, 7.1);
+    if (innerWidth > innerHeight) {
+      // 横屏：工坊在右侧，玩具左移居中
+      controls.target.set(0.65, 0.55, 0);
+      camera.position.set(0.65, 1.95, 5.9);
+    } else {
+      // 竖屏：工坊在下半屏，玩具上移居中
+      controls.target.set(0, -0.58, 0);
+      camera.position.set(0, 2.05, 7.1);
+    }
     controls.update();
   } else {
     homeCam();

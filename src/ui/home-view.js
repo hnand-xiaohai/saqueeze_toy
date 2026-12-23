@@ -183,7 +183,8 @@ function drawShopTab(ctx, pad, cw, y) {
   drawText(g, `已解锁 ${codex.owned}/${codex.total}`, pad + cw - 2, y + 8, 12, theme.sub, 'right', '700');
   y += 28;
 
-  const cols = 2, gap = 12, cardW = (cw - gap) / cols, cardH = cardW + 52;
+  const cols = ctx.W > 680 ? 4 : ctx.W > 480 ? 3 : 2;
+  const gap = 12, cardW = (cw - gap * (cols - 1)) / cols, cardH = cardW + 52;
   for (let i = 0; i < launchToys.length; i++) {
     const t = launchToys[i];
     const col = i % cols, row = (i / cols) | 0;

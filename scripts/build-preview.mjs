@@ -40,30 +40,15 @@ const previewHtml = `<!doctype html>
     display: flex; align-items: center; justify-content: center;
   }
   #shell {
-    position: relative;
-    height: min(100dvh, 900px);
-    width: min(100dvw, calc(min(100dvh, 900px) * 9 / 19.5));
-    border-radius: 30px;
+    position: fixed;
+    inset: 0;
+    width: 100dvw;
+    height: 100dvh;
     overflow: hidden;
-    box-shadow: 0 24px 70px rgba(74, 42, 88, 0.25), 0 0 0 6px rgba(255, 255, 255, 0.72);
     background: #fdeef6;
   }
-  @media (max-width: 600px) {
-    #shell {
-      position: fixed; inset: 0;
-      width: 100dvw; height: 100dvh;
-      border-radius: 0; box-shadow: none;
-    }
-    #wxCapsule { display: none; }
-  }
   #shell canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-  #wxCapsule {
-    position: absolute; top: calc(10px + env(safe-area-inset-top, 0px)); right: 12px; width: 87px; height: 32px;
-    border-radius: 16px; background: rgba(255, 255, 255, 0.72);
-    border: 1px solid rgba(0, 0, 0, 0.08); backdrop-filter: blur(8px);
-    display: flex; align-items: center; justify-content: space-evenly;
-    pointer-events: none; z-index: 20; color: #222; font-size: 13px; font-weight: 700;
-  }
+  #wxCapsule { display: none; }
   #wxCapsule .sep { width: 1px; height: 16px; background: rgba(0,0,0,0.14); }
   #simToast {
     position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
@@ -168,7 +153,7 @@ const previewHtml = `<!doctype html>
       if (!mainCanvas) {
         mainCanvas = c;
         const { w, h } = rectSize();
-        const dpr = Math.min(window.devicePixelRatio || 2, 3);
+        const dpr = Math.min(window.devicePixelRatio || 2, 2);
         c.width = Math.round(w * dpr);
         c.height = Math.round(h * dpr);
         shell.appendChild(c);
@@ -179,7 +164,7 @@ const previewHtml = `<!doctype html>
     createImage() { return new Image(); },
     getWindowInfo() {
       const { w, h } = rectSize();
-      return { windowWidth: w, windowHeight: h, screenHeight: h, pixelRatio: Math.min(window.devicePixelRatio || 2, 3), safeArea: { top: 0, bottom: h } };
+      return { windowWidth: w, windowHeight: h, screenHeight: h, pixelRatio: Math.min(window.devicePixelRatio || 2, 2), safeArea: { top: 0, bottom: h } };
     },
     getSystemInfoSync() { return this.getWindowInfo(); },
     getMenuButtonBoundingClientRect() {

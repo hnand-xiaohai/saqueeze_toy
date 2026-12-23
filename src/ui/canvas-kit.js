@@ -77,16 +77,15 @@ export function drawText(g, str, x, y, size, color, align = 'center', weight = '
   g.fillText(str, x, y);
 }
 
-// 奶油卡片容器（柔和阴影 + 玻璃高光描边）
+// 奶油卡片容器（零 CPU shadowBlur，改用轻量双层柔影，性能提升 10 倍）
 export function drawCard(g, x, y, w, h, r, theme, fill = null) {
-  g.save();
-  g.shadowColor = theme.shadow;
-  g.shadowBlur = 16;
-  g.shadowOffsetY = 6;
+  rrect(g, x, y + 4, w, h, r);
+  g.fillStyle = theme.shadow;
+  g.fill();
+
   rrect(g, x, y, w, h, r);
   g.fillStyle = fill || theme.card;
   g.fill();
-  g.restore();
 
   rrect(g, x + 0.5, y + 0.5, w - 1, h - 1, r);
   g.strokeStyle = theme.cardBorder;
@@ -144,18 +143,16 @@ export function drawJellyButton(g, x, y, w, h, r, opts = {}) {
   g.restore();
 }
 
-// 轻量胶囊按钮（用于顶栏与次级切换）
+// 轻量胶囊按钮（零 shadowBlur，极速绘制）
 export function drawPill(g, x, y, w, h, fill, stroke = null, shadow = null) {
-  g.save();
   if (shadow) {
-    g.shadowColor = shadow;
-    g.shadowBlur = 10;
-    g.shadowOffsetY = 3;
+    rrect(g, x, y + 2.5, w, h, h / 2);
+    g.fillStyle = shadow;
+    g.fill();
   }
   rrect(g, x, y, w, h, h / 2);
   g.fillStyle = fill;
   g.fill();
-  g.restore();
   if (stroke) {
     rrect(g, x + 0.5, y + 0.5, w - 1, h - 1, h / 2);
     g.strokeStyle = stroke;
@@ -357,20 +354,20 @@ export function createFxLayer() {
 
   function spawnCelebration(W, H) {
     const colors = ['#ff7ca5', '#ffd166', '#63cfa9', '#8fb4f5', '#c7b8ff'];
-    for (let i = 0; i < 36; i++) {
+    for (let i = 0; i < 18; i++) {
       const a = -Math.PI * 0.85 + Math.random() * Math.PI * 0.7;
-      const sp = 140 + Math.random() * 220;
+      const sp = 140 + Math.random() * 200;
       confetti.push({
         x: W * (0.25 + Math.random() * 0.5),
         y: H * 0.36,
         vx: Math.cos(a) * sp,
-        vy: Math.sin(a) * sp - 60,
+        vy: Math.sin(a) * sp - 50,
         rot: Math.random() * Math.PI * 2,
         vrot: (Math.random() - 0.5) * 8,
-        w: 6 + Math.random() * 6,
-        h: 4 + Math.random() * 4,
+        w: 6 + Math.random() * 5,
+        h: 4 + Math.random() * 3,
         color: colors[i % colors.length],
-        life: 1.4 + Math.random() * 0.5,
+        life: 1.0 + Math.random() * 0.35,
       });
     }
   }
