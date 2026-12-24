@@ -1,6 +1,6 @@
-// 纯微信小游戏构建脚本：src/main.js -> minigame/game.js
+// 纯微信小游戏构建脚本：src/main.js -> minigame/game.js（零 Three.js / 纯原生 Canvas 2D）
 // 强校验统一玩具清单与缩略图，零 HTML 抽取、零 CDN 依赖，自动检查 4 MB 主包体积余量。
-import { readFileSync, mkdirSync, copyFileSync, readdirSync, statSync } from 'node:fs';
+import { mkdirSync, copyFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { build, context } from 'esbuild';
@@ -16,16 +16,13 @@ const isWatch = process.argv.includes('--watch');
 const thumbFiles = new Set(readdirSync(join(assetsDir, 'thumbs')).filter(f => f.endsWith('.png')));
 validateCatalog(thumbFiles);
 
-// 2. 拷贝小游戏运行所需静态资源（首包只打包首发 8 款缩略图以节省体积，其余候补池保留在 assets/thumbs）
+// 2. 拷贝小游戏运行所需静态资源
 mkdirSync(join(outDir, 'sounds'), { recursive: true });
 mkdirSync(join(outDir, 'thumbs'), { recursive: true });
 
-copyFileSync(join(assetsDir, 'env-384x512.rgbe'), join(outDir, 'env.bin'));
-copyFileSync(join(assetsDir, 'share.jpg'), join(outDir, 'share.jpg'));
-copyFileSync(join(assetsDir, 'share-timeline.jpg'), join(outDir, 'share-timeline.jpg'));
-copyFileSync(join(assetsDir, 'shop-bg.jpg'), join(outDir, 'shop-bg.jpg'));
-copyFileSync(join(assetsDir, 'customers.jpg'), join(outDir, 'customers.jpg'));
-
+for (const f of ['share.jpg', 'share-timeline.jpg', 'shop-bg.jpg', 'customers.jpg']) {
+  copyFileSync(join(assetsDir, f), join(outDir, f));
+}
 for (const file of readdirSync(join(assetsDir, 'sounds'))) {
   if (file.endsWith('.mp3')) {
     copyFileSync(join(assetsDir, 'sounds', file), join(outDir, 'sounds', file));
@@ -50,28 +47,6 @@ const buildOptions = {
   define: {
     __WX_AD_UNIT_GOLD__: JSON.stringify(process.env.WX_AD_UNIT_GOLD || ''),
   },
-  inject: [join(root, 'src/wx/shim.js')],
-  plugins: [{
-    name: 'three-wx-ldr',
-    setup(b) {
-      b.onLoad({ filter: /three\.module\.js$/ }, a => {
-        let t = readFileSync(a.path, 'utf8');
-        const sub = (x, y) => {
-          if (t.split(x).length !== 2) throw new Error('three.js 补丁锚点未匹配: ' + x);
-          t = t.replace(x, y);
-        };
-        sub(
-          `type: HalfFloatType,\n\t\t\tformat: RGBAFormat,`,
-          `type: __ldr() ? UnsignedByteType : HalfFloatType,\n\t\t\tformat: RGBAFormat,`
-        );
-        sub(
-          `type: ( extensions.has( 'EXT_color_buffer_half_float' ) || extensions.has( 'EXT_color_buffer_float' ) ) ? HalfFloatType : UnsignedByteType,\n\t\t\t\t\tminFilter: LinearMipmapLinearFilter,\n\t\t\t\t\tsamples: 4,`,
-          `type: __ldrT() ? UnsignedByteType : HalfFloatType,\n\t\t\t\t\tminFilter: LinearMipmapLinearFilter,\n\t\t\t\t\tsamples: __noms() ? 0 : 4,`
-        );
-        return { contents: t, loader: 'js' };
-      });
-    },
-  }],
 };
 
 function dirSizeBytes(dir) {
@@ -90,7 +65,7 @@ function reportSummary() {
   const totalMB = (totalBytes / (1024 * 1024)).toFixed(2);
   const limitMB = 4.0;
   const headroomPct = Math.round((1 - totalBytes / (limitMB * 1024 * 1024)) * 100);
-  console.log(`[wx-minigame] ok: minigame/game.js (${gameKB} KB) | 主包总计 ${totalMB} MB / 4.00 MB (余量 ${headroomPct}%) | 清单校验 ${TOY_CATALOG.length} 款（首发 ${getLaunchToys().length} 款）`);
+  console.log(`[wx-minigame] ok: minigame/game.js (${gameKB} KB) | 主包总计 ${totalMB} MB / 4.00 MB (余量 ${headroomPct}%) | 清单校验 ${TOY_CATALOG.length} 款（全量开放 ${getLaunchToys().length} 款）`);
   if (headroomPct < 15) {
     console.warn(`[wx-minigame] 警告：主包剩余空间低于 15%（当前余量 ${headroomPct}%），请注意资源体积！`);
   }

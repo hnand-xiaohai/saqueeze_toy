@@ -1,5 +1,5 @@
 // 生成「纯微信小游戏线上试玩版」到 preview-dist/（供 GitHub Pages 部署试玩）
-// 直接运行完全一致的 minigame/game.js 与资源，通过轻量 wx 运行时壳在浏览器中 1:1 模拟微信小游戏容器。
+// 直接运行完全一致的 minigame/game.js 与资源，通过轻量 wx 运行时壳在浏览器中 1:1 模拟微信小游戏原生 Canvas 2D 容器。
 import { mkdirSync, copyFileSync, readdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
@@ -13,7 +13,7 @@ const outDir = join(root, 'preview-dist');
 mkdirSync(join(outDir, 'sounds'), { recursive: true });
 mkdirSync(join(outDir, 'thumbs'), { recursive: true });
 
-for (const f of ['game.js', 'game.json', 'env.bin', 'share.jpg', 'share-timeline.jpg', 'shop-bg.jpg', 'customers.jpg']) {
+for (const f of ['game.js', 'game.json', 'share.jpg', 'share-timeline.jpg', 'shop-bg.jpg', 'customers.jpg']) {
   copyFileSync(join(miniDir, f), join(outDir, f));
 }
 for (const f of readdirSync(join(miniDir, 'sounds'))) {
@@ -23,8 +23,7 @@ for (const f of readdirSync(join(miniDir, 'thumbs'))) {
   copyFileSync(join(miniDir, 'thumbs', f), join(outDir, 'thumbs', f));
 }
 
-// 预加载 env.bin 为 base64 供同步 readFileSync('env.bin') 使用，并生成 game.js 内容哈希用于手机浏览器强制防缓存
-const envB64 = readFileSync(join(miniDir, 'env.bin')).toString('base64');
+// 生成 game.js 内容哈希用于手机浏览器强制防缓存
 const buildVer = createHash('sha1').update(readFileSync(join(miniDir, 'game.js'))).digest('hex').slice(0, 8);
 
 const previewHtml = `<!doctype html>
@@ -40,9 +39,8 @@ const previewHtml = `<!doctype html>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
   html, body {
     margin: 0; width: 100%; height: 100%; height: 100dvh; overflow: hidden;
-    background: radial-gradient(circle at 50% 25%, #fff5fa 0%, #f1e3f7 55%, #dcd6f5 100%);
+    background: #fff8f0;
     font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
-    display: flex; align-items: center; justify-content: center;
   }
   #shell {
     position: fixed;
@@ -50,14 +48,13 @@ const previewHtml = `<!doctype html>
     width: 100dvw;
     height: 100dvh;
     overflow: hidden;
-    background: #fdeef6;
+    background: #fff8f0;
   }
   #shell canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
   #wxCapsule { display: none; }
-  #wxCapsule .sep { width: 1px; height: 16px; background: rgba(0,0,0,0.14); }
   #simToast {
     position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
-    background: rgba(42, 26, 48, 0.9); color: #fff; padding: 8px 16px;
+    background: rgba(62, 38, 26, 0.92); color: #fff; padding: 8px 16px;
     border-radius: 999px; font-size: 12px; opacity: 0; transition: opacity .2s;
     pointer-events: none; z-index: 50; white-space: nowrap;
   }
@@ -67,7 +64,7 @@ const previewHtml = `<!doctype html>
 <body>
 <div id="shell">
   <div id="safeProbe" style="position:fixed;inset:0;pointer-events:none;visibility:hidden;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);"></div>
-  <div id="wxCapsule"><span>•••</span><span class="sep"></span><span>◎</span></div>
+  <div id="wxCapsule"></div>
 </div>
 <div id="simToast"></div>
 <script>
@@ -82,14 +79,6 @@ const previewHtml = `<!doctype html>
     toastTimer = setTimeout(() => simToastEl.classList.remove('on'), 2400);
   }
 
-  function b64ToBuf(b64) {
-    const bin = atob(b64);
-    const arr = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-    return arr.buffer;
-  }
-  const ENV_BUF = b64ToBuf('${envB64}');
-
   const touchHandlers = { start: [], move: [], end: [], cancel: [] };
   const hideHandlers = [], showHandlers = [], resizeHandlers = [];
   let mainCanvas = null;
@@ -99,32 +88,16 @@ const previewHtml = `<!doctype html>
     const r = shell.getBoundingClientRect();
     return { w: Math.max(200, Math.round(r.width)), h: Math.max(300, Math.round(r.height)) };
   }
-  function getSafeInsets(w, h) {
+  function getSafeInsets() {
     const p = document.getElementById('safeProbe');
     if (!p) return { top: 0, right: 0, bottom: 0, left: 0 };
     const cs = getComputedStyle(p);
-    const top = Math.round(parseFloat(cs.paddingTop) || 0);
-    const right = Math.round(parseFloat(cs.paddingRight) || 0);
-    const bottom = Math.round(parseFloat(cs.paddingBottom) || 0);
-    const left = Math.round(parseFloat(cs.paddingLeft) || 0);
-    return { top, right, bottom, left };
-  }
-  function getCapsuleRect() {
-    const cap = document.getElementById('wxCapsule');
-    if (!cap || getComputedStyle(cap).display === 'none') return null;
-    const sr = shell.getBoundingClientRect();
-    const cr = cap.getBoundingClientRect();
-    if (cr && cr.height) {
-      return {
-        top: Math.round(cr.top - sr.top),
-        left: Math.round(cr.left - sr.left),
-        right: Math.round(cr.right - sr.left),
-        bottom: Math.round(cr.bottom - sr.top),
-        width: Math.round(cr.width),
-        height: Math.round(cr.height),
-      };
-    }
-    return null;
+    return {
+      top: Math.round(parseFloat(cs.paddingTop) || 0),
+      right: Math.round(parseFloat(cs.paddingRight) || 0),
+      bottom: Math.round(parseFloat(cs.paddingBottom) || 0),
+      left: Math.round(parseFloat(cs.paddingLeft) || 0),
+    };
   }
 
   function bindInput(cv) {
@@ -157,7 +130,6 @@ const previewHtml = `<!doctype html>
     });
   }
 
-  // 解析 URL 查询参数作为微信启动 query（支持直接测试配方分享链接）
   const launchQuery = {};
   for (const [k, v] of new URLSearchParams(location.search)) launchQuery[k] = v;
 
@@ -169,7 +141,7 @@ const previewHtml = `<!doctype html>
       if (!mainCanvas) {
         mainCanvas = c;
         const { w, h } = rectSize();
-        const dpr = Math.min(window.devicePixelRatio || 2, 2);
+        const dpr = Math.min(window.devicePixelRatio || 2, 3);
         c.width = Math.round(w * dpr);
         c.height = Math.round(h * dpr);
         shell.appendChild(c);
@@ -180,20 +152,18 @@ const previewHtml = `<!doctype html>
     createImage() { return new Image(); },
     getWindowInfo() {
       const { w, h } = rectSize();
-      const si = getSafeInsets(w, h);
+      const si = getSafeInsets();
       return {
         windowWidth: w,
         windowHeight: h,
         screenWidth: w,
         screenHeight: h,
-        pixelRatio: Math.min(window.devicePixelRatio || 2, 2),
+        pixelRatio: Math.min(window.devicePixelRatio || 2, 3),
         safeArea: { top: si.top, left: si.left, right: w - si.right, bottom: h - si.bottom, width: w - si.left - si.right, height: h - si.top - si.bottom },
       };
     },
     getSystemInfoSync() { return this.getWindowInfo(); },
-    getMenuButtonBoundingClientRect() {
-      return getCapsuleRect();
-    },
+    getMenuButtonBoundingClientRect() { return null; },
     getLaunchOptionsSync() { return { query: launchQuery }; },
     getStorageSync(k) { try { return localStorage.getItem(k); } catch { return ''; } },
     setStorageSync(k, v) { try { localStorage.setItem(k, String(v)); } catch {} },
@@ -206,10 +176,6 @@ const previewHtml = `<!doctype html>
     },
     getFileSystemManager() {
       return {
-        readFileSync(p) {
-          if (p === 'env.bin') return ENV_BUF.slice(0);
-          throw new Error('sync unsupported: ' + p);
-        },
         readFile({ filePath, success, fail }) {
           if (soundCache[filePath]) { success?.({ data: soundCache[filePath].slice(0) }); return; }
           fetch('./' + filePath).then(r => r.arrayBuffer()).then(buf => {
@@ -264,4 +230,4 @@ const previewHtml = `<!doctype html>
 `;
 
 writeFileSync(join(outDir, 'index.html'), previewHtml);
-console.log('[preview] ok: preview-dist/index.html (1:1 WeChat Minigame container)');
+console.log('[preview] ok: preview-dist/index.html (1:1 WeChat Minigame Native Canvas 2D container)');

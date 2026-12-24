@@ -1,7 +1,5 @@
-// 《咔嚓捏捏铺》原创「治愈手作小店」微信小游戏总控层
-// 整合：顾客轻接单营业、自由解压台、三步淋蜡手作台、60fps 渲染节流与 iPhone 灵动岛四边安全区。
-import * as THREE from 'three';
-import { click, wake, touch as gameTouch, hidden, setVibrate, window as win, innerWidth as W0, innerHeight as H0 } from '../wx/shim.js';
+// 《咔嚓捏捏铺》原创「治愈手作小店」微信小游戏总控层（纯原生 Canvas 2D · 60 FPS 高锐度直绘）
+// 零 WebGL/Three.js 纹理上传瓶颈，Retina 原生矢量描边，整合顾客接单、32 款全品类解压台、三步淋蜡手作台与灵动岛四边安全区。
 import { TOY_MAP, getToyMeta } from '../game/catalog.js';
 import {
   createSaveStore,
@@ -12,7 +10,7 @@ import {
 } from '../game/save.js';
 import { getCurrentOrder } from '../game/orders.js';
 import { createAnalytics } from '../game/analytics.js';
-import { ARTISAN_THEMES, createFxLayer, drawPill, drawText } from './artisan-kit.js';
+import { ARTISAN_THEMES, createFxLayer, drawPill, drawText, drawCustomerAvatar } from './artisan-kit.js';
 import { drawPlayStage } from './play-view.js';
 import { drawHomeView } from './home-view.js';
 
@@ -22,20 +20,31 @@ const TRAY_CYCLE = ['ceramic', 'wood', 'silicone'];
 export function startWxUI({
   title,
   launchToys,
-  engine,
-  canvas2d,
-  loadImage,
+  canvas,
+  width,
+  height,
   dpr,
+  engine,
+  audio,
+  createOffscreenCanvas,
+  loadImage,
   menu,
   safe = { top: 0, right: 0, bottom: 0, left: 0 },
   wxPlatform,
   launchQuery = {},
   rewardedAd = null,
 }) {
-  const { renderer, scene } = win.__r;
-  const nie = engine || win.__nie;
-  // 严格整数倍 2x DPR（与 WebGL 渲染像素 1:1 对齐，消除小数倍缩放导致的字体发虚）
-  let W = W0, H = H0, s = Math.min(Math.max(1, Math.round(dpr || 2)), 2);
+  const nie = engine;
+  const g = canvas.getContext('2d');
+  let W = width, H = height;
+  // 直接原生 Canvas 2D 渲染：最高支持 3x Retina 物理像素，字体与描边极度锐利且零 GPU 纹理上传开销！
+  let s = Math.min(Math.max(1, dpr || 2), 3);
+
+  function syncCanvasSize() {
+    canvas.width = Math.round(W * s);
+    canvas.height = Math.round(H * s);
+  }
+  syncCanvasSize();
 
   const saveStore = createSaveStore(wxPlatform.storage);
   if (!ARTISAN_THEMES[saveStore.data.theme]) {
@@ -44,50 +53,13 @@ export function startWxUI({
   }
   const analytics = createAnalytics((ev, props) => wxPlatform.reportEvent(ev, props));
   const fx = createFxLayer();
-  analytics.track('app_enter', { platform: 'wx' });
+  analytics.track('app_enter', { platform: 'wx', renderer: 'canvas2d' });
 
-  // ── 2D UI 叠加层 ──
-  const cv = canvas2d();
-  cv.width = Math.round(W * s);
-  cv.height = Math.round(H * s);
-  const g = cv.getContext('2d');
-  let tex = new THREE.CanvasTexture(cv);
-  tex.flipY = false;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.generateMipmaps = false;
-  tex.minFilter = tex.magFilter = THREE.LinearFilter;
-  const geo = new THREE.PlaneGeometry(2, 2);
-  {
-    const uv = geo.attributes.uv;
-    for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i));
-  }
-  const quadMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
-  const quad = new THREE.Mesh(geo, quadMat);
-  quad.frustumCulled = false;
-  const uiScene = new THREE.Scene();
-  uiScene.add(quad);
-  const uiCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  audio.setMuted(!saveStore.data.sound);
 
-  let bgTex = null;
   function getTheme() {
     return ARTISAN_THEMES[saveStore.data.theme] || ARTISAN_THEMES.wood;
   }
-  function apply3DBackground() {
-    const th = getTheme();
-    const b = canvas2d(); b.width = 4; b.height = 256;
-    const c = b.getContext('2d');
-    const gr = c.createLinearGradient(0, 0, 0, 256);
-    gr.addColorStop(0, th.bg[0]); gr.addColorStop(0.55, th.bg[1]); gr.addColorStop(1, th.bg[2]);
-    c.fillStyle = gr; c.fillRect(0, 0, 4, 256);
-    const t = new THREE.CanvasTexture(b); t.colorSpace = THREE.SRGBColorSpace;
-    if (bgTex) bgTex.dispose();
-    bgTex = t;
-    scene.background = t;
-  }
-  apply3DBackground();
-
-  setVibrate(saveStore.data.vibrate);
-  if (!saveStore.data.sound) click('sound');
 
   function computeSafeInsets(winW, winH, rawSafe, curMenu) {
     const mobileLand = winW > winH && winH <= 540;
@@ -103,7 +75,7 @@ export function startWxUI({
 
   const state = {
     title,
-    page: 'play',             // 'play' | 'home'
+    page: 'home',             // 'home' | 'play'
     homeTab: 'counter',       // 'counter' | 'shelf' | 'recipes' | 'studio'
     shelfCat: 'all',          // 'all' | 'crisp' | 'ball' | 'fizz' | 'other'
     curToyId: 'peach',
@@ -120,10 +92,10 @@ export function startWxUI({
     comboUntil: 0,
     drawerOpen: false,
     workshopOpen: false,
-    workshopStep: 1,          // 1: 挑内芯 | 2: 蘸热蜡 | 3: 撒料速冻
+    workshopStep: 1,
     goldGrantedDraft: false,
     unlockModalToy: null,
-    qualityTier: 'mid',
+    qualityTier: 'high',
     scrollY: 0,
     scrollVel: 0,
     maxScroll: 0,
@@ -142,12 +114,8 @@ export function startWxUI({
   let toastText = '';
   let toastUntil = 0;
   let dirty = true;
-  let hudDirty = false;
   let hits = [];
   let pressedId = null;
-  let lastFrameTime = Date.now();
-  let lastFxDrawTime = 0;
-  let lastHudUploadTime = 0;
 
   const thumbs = {};
   for (const t of launchToys) {
@@ -156,7 +124,7 @@ export function startWxUI({
   const art = { shopBg: null, shopBgCache: null, customerSheet: null };
   function rebuildShopBgCache() {
     if (!art.shopBg || !art.shopBg.width) return;
-    const bc = canvas2d();
+    const bc = createOffscreenCanvas();
     bc.width = Math.round(W * s);
     bc.height = Math.round(H * s);
     const bgCtx = bc.getContext('2d');
@@ -201,7 +169,6 @@ export function startWxUI({
       trayKind: opts.trayKind || saveStore.data.lastTrayKind || 'ceramic',
       diyRecipe: opts.diyRecipe || null,
     });
-    nie.setWorkshopPreview?.(false);
     nie.selectTool(state.curTool);
     analytics.track('playable_ready', { toy: toyId, hasOrder: !!state.activeOrder });
     dirty = true;
@@ -232,7 +199,6 @@ export function startWxUI({
       trayKind: clean.trayKind,
       diyRecipe: clean,
     });
-    nie.setWorkshopPreview?.(true);
     dirty = true;
   }
 
@@ -272,23 +238,22 @@ export function startWxUI({
     state.crispCombo = now < state.comboUntil ? state.crispCombo + 1 : 1;
     state.comboUntil = now + 1600;
     fx.spawnTactile(ev.kind, ev.x, ev.y, ev.tempMode);
-    // 捏动期间仅标记 hudDirty，走 90ms 节流合并上传，绝不打断 3D 60fps 物理帧
-    hudDirty = true;
+    if (saveStore.data.vibrate) {
+      wxPlatform.vibrateShort(ev.kind === 'peel' ? 'medium' : 'light');
+    }
   });
 
   nie.onProgress(ev => {
     if (state.page !== 'play' || state.workshopOpen) return;
     state.curIsWax = !!ev.isWax;
-    if (state.curPct !== ev.pct) {
-      state.curPct = ev.pct;
-      hudDirty = true;
-    }
+    state.curPct = ev.pct;
     const targetPct = state.activeOrder ? (state.activeOrder.targetPct || 80) : (ev.isWax ? 96 : 100);
     const reached = ev.pct >= targetPct || ev.complete;
 
     if (reached && !state.orderJustCompleted) {
       const res = saveStore.settleRound(state.curSessionId, state.curIsDaily);
       state.orderJustCompleted = true;
+      audio.celebrate();
       fx.spawnCelebration(W, H);
       if (res.coinsAdded > 0) fx.spawnCoinPop(W / 2, H * 0.42, res.coinsAdded);
 
@@ -307,7 +272,6 @@ export function startWxUI({
       if (res.coinsAdded > 0 || res.stampAdded) {
         analytics.track('session_complete', { toy: ev.toy, isOrder: !!state.activeOrder, coinsAdded: res.coinsAdded });
       }
-      dirty = true;
     }
   });
 
@@ -319,7 +283,6 @@ export function startWxUI({
       state.page = 'home';
       state.scrollY = 0;
       state.scrollVel = 0;
-      nie.setWorkshopPreview?.(false);
       nie.setPaused?.(true);
       dirty = true;
     },
@@ -343,14 +306,13 @@ export function startWxUI({
     toggleSound() {
       saveStore.data.sound = !saveStore.data.sound;
       saveStore.persist();
-      click('sound');
+      audio.setMuted(!saveStore.data.sound);
       toast(saveStore.data.sound ? 'ASMR 音效已开启' : '已静音（保留裂纹与拟声词反馈）');
       dirty = true;
     },
     toggleVibrate() {
       saveStore.data.vibrate = !saveStore.data.vibrate;
       saveStore.persist();
-      setVibrate(saveStore.data.vibrate);
       toast(saveStore.data.vibrate ? '破壳轻振已开启' : '破壳轻振已关闭');
       dirty = true;
     },
@@ -391,7 +353,6 @@ export function startWxUI({
     setWorkshopStep(step) { state.workshopStep = step; dirty = true; },
     closeWorkshop() {
       state.workshopOpen = false;
-      nie.setWorkshopPreview?.(false);
       dirty = true;
     },
     updateDraft(patch) {
@@ -477,6 +438,7 @@ export function startWxUI({
     claimWeekly(choice) {
       const res = saveStore.claimWeeklyReward(choice);
       if (res.ok) {
+        audio.celebrate();
         fx.spawnCelebration(W, H);
         toast('已领取 1 张金箔体验券！');
         dirty = true;
@@ -495,6 +457,7 @@ export function startWxUI({
       const res = saveStore.unlockToy(toy.id);
       if (!res.ok) { toast(`金币不足，还差 ${res.need} 金币`); return; }
       state.unlockModalToy = null;
+      audio.celebrate();
       fx.spawnCelebration(W, H);
       toast(`「${toy.name}」已上架展柜！`);
       openToySession(toy.id);
@@ -507,14 +470,14 @@ export function startWxUI({
       if (!ARTISAN_THEMES[id]) return;
       saveStore.data.theme = id;
       saveStore.persist();
-      apply3DBackground();
-      nie.setWorkbenchTheme?.(id);
       toast(`小店装潢已换为「${ARTISAN_THEMES[id].name}」`);
       dirty = true;
     },
     setQuality(tier) {
       state.qualityTier = tier;
-      nie.setQuality?.(tier);
+      s = tier === 'low' ? Math.min(dpr || 2, 1.5) : tier === 'high' ? Math.min(dpr || 2, 3) : Math.min(dpr || 2, 2);
+      syncCanvasSize();
+      rebuildShopBgCache();
       toast(`画质已切至：${tier === 'low' ? '流畅省电' : tier === 'high' ? '高清质感' : '均衡标准'}`);
       dirty = true;
     },
@@ -524,12 +487,78 @@ export function startWxUI({
     hits.push({ id, x, y, w, h, fn });
   }
 
-  function redraw(dt = 0) {
+  // ── 治愈手作台清晰桌面背景（高对比奶油格子壁纸 + 暖色实木操作台面，让 2.5D 捏捏极其锐利立体）──
+  function drawStudioBackdrop(theme) {
+    const grad = g.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, theme.bg[0]);
+    grad.addColorStop(0.55, theme.bg[1]);
+    grad.addColorStop(1, theme.bg[2]);
+    g.fillStyle = grad;
+    g.fillRect(0, 0, W, H);
+
+    // 清爽手账方格底纹（低开销，极大提升画面锐度与手作感）
+    g.strokeStyle = 'rgba(130, 88, 60, 0.055)';
+    g.lineWidth = 1;
+    const step = 28;
+    g.beginPath();
+    for (let x = 0; x < W; x += step) { g.moveTo(x, 0); g.lineTo(x, H); }
+    for (let y = 0; y < H; y += step) { g.moveTo(0, y); g.lineTo(W, y); }
+    g.stroke();
+
+    // 底部柔和木质台面边线
+    const tableY = H * 0.72;
+    const tGrad = g.createLinearGradient(0, tableY, 0, H);
+    tGrad.addColorStop(0, 'rgba(218, 184, 152, 0.16)');
+    tGrad.addColorStop(1, 'rgba(196, 156, 120, 0.28)');
+    g.fillStyle = tGrad;
+    g.fillRect(0, tableY, W, H - tableY);
+    g.fillStyle = 'rgba(166, 118, 82, 0.16)';
+    g.fillRect(0, tableY, W, 2);
+  }
+
+  function computeStageLayout() {
+    const isLand = W > H;
+    if (state.workshopOpen) {
+      if (isLand) {
+        const panelW = Math.min(340, Math.round(W * 0.45));
+        const availW = W - panelW;
+        return {
+          cx: safeLeft + (availW - safeLeft) * 0.52,
+          cy: H * 0.54,
+          r: Math.min(availW * 0.27, H * 0.29, 118),
+        };
+      }
+      const sheetH = Math.min(Math.round(H * 0.48), 336);
+      const topLim = topY + topH + 14;
+      const botLim = H - sheetH - 12;
+      return {
+        cx: W / 2,
+        cy: (topLim + botLim) * 0.5,
+        r: Math.min(W * 0.24, (botLim - topLim) * 0.34, 96),
+      };
+    }
+
+    if (isLand) {
+      return {
+        cx: W / 2,
+        cy: H * 0.54,
+        r: Math.min(W * 0.17, H * 0.30, 128),
+      };
+    }
+    const topLim = state.activeOrder ? topY + topH + 98 : topY + topH + 78;
+    const botLim = H - botPad - 76;
+    return {
+      cx: W / 2,
+      cy: topLim + (botLim - topLim) * 0.5,
+      r: Math.min(W * 0.33, (botLim - topLim) * 0.31, 136),
+    };
+  }
+
+  function renderFrame(dt = 0) {
     hits = [];
     const theme = getTheme();
     g.save();
     g.setTransform(s, 0, 0, s, 0, 0);
-    g.clearRect(0, 0, W, H);
 
     const viewCtx = {
       g, W, H, topY, topH, safeLeft, safeRight, rightSafe, botPad, theme, state, nie,
@@ -538,9 +567,25 @@ export function startWxUI({
     };
 
     if (state.page === 'home') {
+      g.clearRect(0, 0, W, H);
       drawHomeView(viewCtx);
       fx.updateAndDraw(g, dt);
     } else {
+      drawStudioBackdrop(theme);
+      const stage = computeStageLayout();
+      nie.render(g, W, H, stage.cx, stage.cy, stage.r);
+
+      // 横屏营业模式右下角小店吉祥物互动反应（按下时 Q 弹眯眼加油，零性能开销！）
+      if (state.activeOrder && !state.workshopOpen && W > H) {
+        const mx = safeLeft + 92;
+        const my = H - botPad - 34;
+        g.save();
+        g.translate(mx, my);
+        if (nie.pressing) g.scale(1.08, 0.92);
+        drawCustomerAvatar(g, state.activeOrder.customer, 0, 0, 24, nie.pressing || state.orderJustCompleted, art.customerSheet);
+        g.restore();
+      }
+
       fx.updateAndDraw(g, dt);
       drawPlayStage(viewCtx);
     }
@@ -549,18 +594,17 @@ export function startWxUI({
       const tw = Math.min(W - safeLeft - safeRight - 16, Math.max(150, toastText.length * 13 + 32));
       const tx = (W - tw) / 2;
       const ty = topY + topH + 14;
-      drawPill(g, tx, ty, tw, 34, 'rgba(62,38,26,0.9)', 'rgba(255,248,240,0.28)');
+      drawPill(g, tx, ty, tw, 34, 'rgba(62,38,26,0.92)', 'rgba(255,248,240,0.3)');
       drawText(g, toastText, W / 2, ty + 17, 12, '#fff9f2', 'center', '700');
     } else if (toastText) {
       toastText = '';
     }
 
     g.restore();
-    tex.needsUpdate = true;
     dirty = false;
   }
 
-  // ── 触摸分发（按压反馈 + 60fps 惯性滚动） ──
+  // ── 触摸分发（按压反馈 + 60fps 惯性滚动 + 零延迟 2.5D 捏捏输入） ──
   let dragStartY = 0, lastMoveY = 0, lastMoveT = 0, dragScrollStart = 0;
   let isDraggingHome = false, touchOnUi = false, pendingHit = null;
 
@@ -573,7 +617,6 @@ export function startWxUI({
   }
 
   function onTouch(type, e) {
-    wake();
     const t = (e.changedTouches && e.changedTouches[0]) || (e.touches && e.touches[0]);
     if (!t) return;
     const x = t.x ?? t.clientX ?? t.pageX;
@@ -627,7 +670,10 @@ export function startWxUI({
         if (inSheet) { touchOnUi = true; return; }
       }
       analytics.trackOnce('first_touch', 'first_touch', { toy: state.curToyId });
+      nie.onPointerDown(x, y);
+      return;
     }
+
     if (touchOnUi) {
       if (type === 'touchend' || type === 'touchcancel') {
         const hitToRun = type === 'touchend' ? pendingHit : null;
@@ -639,79 +685,63 @@ export function startWxUI({
       }
       return;
     }
-    gameTouch({ type, changedTouches: e.changedTouches });
+
+    if (type === 'touchmove') nie.onPointerMove(x, y);
+    else if (type === 'touchend' || type === 'touchcancel') nie.onPointerUp();
   }
 
-  function afterFrame() {
+  function tickFrame(dt) {
     const now = Date.now();
-    const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
-    lastFrameTime = now;
-
-    if (state.page === 'home' && !isDraggingHome && Math.abs(state.scrollVel) > 12) {
-      state.scrollY += state.scrollVel * dt;
-      state.scrollVel *= Math.exp(-6.5 * dt);
-      if (state.scrollY < 0) { state.scrollY = 0; state.scrollVel = 0; }
-      else if (state.scrollY > state.maxScroll) { state.scrollY = state.maxScroll; state.scrollVel = 0; }
-      dirty = true;
-    }
-
     if (toastText && now >= toastUntil) dirty = true;
-    if (state.crispCombo > 0 && now >= state.comboUntil) { state.crispCombo = 0; hudDirty = true; }
+    if (state.crispCombo > 0 && now >= state.comboUntil) state.crispCombo = 0;
 
-    // 交互点击（dirty）立即重绘 0 延迟；捏动过程中的进度/连击/拟声词合并按 ~12fps（85ms）上传纹理，让 3D 捏动全程稳住 60fps
-    if (dirty) {
-      redraw(dt);
-      hudDirty = false;
-      lastFxDrawTime = now;
-      lastHudUploadTime = now;
-    } else if ((hudDirty || fx.hasActive()) && now - lastHudUploadTime >= 85) {
-      redraw((now - lastFxDrawTime) / 1000);
-      hudDirty = false;
-      lastFxDrawTime = now;
-      lastHudUploadTime = now;
+    if (state.page === 'home') {
+      if (!isDraggingHome && Math.abs(state.scrollVel) > 12) {
+        state.scrollY += state.scrollVel * dt;
+        state.scrollVel *= Math.exp(-6.5 * dt);
+        if (state.scrollY < 0) { state.scrollY = 0; state.scrollVel = 0; }
+        else if (state.scrollY > state.maxScroll) { state.scrollY = state.maxScroll; state.scrollVel = 0; }
+        dirty = true;
+      }
+      if (dirty || fx.hasActive()) {
+        renderFrame(dt);
+      }
+      return;
     }
 
-    const prevAutoClear = renderer.autoClear;
-    renderer.autoClear = false;
-    renderer.clearDepth();
-    renderer.render(uiScene, uiCam);
-    renderer.autoClear = prevAutoClear;
+    // Play 模式：每帧推进轻量化 2.5D 弹簧物理与粒子并直绘，全机型稳锁 60 FPS！
+    nie.step(dt);
+    renderFrame(dt);
   }
 
-  // ── 初始入口：优先解析微信分享配方卡，否则直接进入手绘治愈小店柜台（蜜桃兔兔订单 #01 就绪） ──
+  // ── 初始入口 ──
   if (!applyEntryQuery(launchQuery)) {
     state.page = 'home';
     state.homeTab = 'counter';
     nie.setPaused?.(true);
   }
-  redraw(0);
+  renderFrame(0);
 
   return {
-    afterFrame,
+    tickFrame,
     onTouch,
     hidden: h => {
-      hidden(h);
       nie.setPaused(!!h || state.page === 'home');
     },
     onResize(newW, newH, newDpr, newMenu, newSafe = { top: 0, right: 0, bottom: 0, left: 0 }) {
       if (!newW || !newH) return;
       W = newW;
       H = newH;
-      s = Math.min(Math.max(1, Math.round(newDpr || dpr || 2)), 2);
+      s = state.qualityTier === 'low'
+        ? Math.min(newDpr || dpr || 2, 1.5)
+        : state.qualityTier === 'high'
+          ? Math.min(newDpr || dpr || 2, 3)
+          : Math.min(newDpr || dpr || 2, 2);
       ({ safeLeft, safeRight, topY, topH, rightSafe, botPad } = computeSafeInsets(W, H, newSafe, newMenu));
+      syncCanvasSize();
       rebuildShopBgCache();
-      cv.width = Math.round(W * s);
-      cv.height = Math.round(H * s);
-      tex.dispose();
-      tex = new THREE.CanvasTexture(cv);
-      tex.flipY = false;
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.generateMipmaps = false;
-      tex.minFilter = tex.magFilter = THREE.LinearFilter;
-      quadMat.map = tex;
-      quadMat.needsUpdate = true;
       dirty = true;
-      redraw(0);
+      renderFrame(0);
     },
     onReenterQuery: q => applyEntryQuery(q),
     getActiveShareRecipe: () => saveStore.data.recipes[0] || sanitizeRecipe({

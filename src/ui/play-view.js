@@ -89,7 +89,7 @@ export function drawPlayStage(ctx) {
     if (ratio > 0) {
       drawPill(g, tx + 1, by + 1, Math.max(14, Math.round((bw - 2) * ratio)), bh - 2, ratio >= 1 ? theme.secondary : theme.accent);
     }
-    drawText(g, ratio >= 1 ? '目标已达成!' : `${pct}% / ${ord.targetPct}%`, tx + bw / 2, by + bh / 2 + 0.5, 10, ratio > 0.45 ? '#fff' : theme.ink, 'center', '800');
+    drawText(g, ratio >= 1 ? '目标已达成!' : `${pct}% / ${ord.targetPct}%`, tx + bw / 2, by + bh / 2 + 0.5, 10, ratio >= 0.65 ? '#fff' : theme.ink, 'center', '800');
   } else {
     // 自由解压模式或横屏单行模式
     const rowY = isLand ? topY + topH / 2 : topY + topH + 26;
@@ -97,7 +97,9 @@ export function drawPlayStage(ctx) {
     g.font = `900 ${isLand ? 14 : 17}px -apple-system,"PingFang SC",sans-serif`;
     const tw = g.measureText(titleStr).width;
     const pw = 80, gap = 8;
-    const sx = (W - (tw + pw + gap)) / 2;
+    const progW = isLand ? 68 : 0;
+    const totalW = tw + pw + gap + (progW ? progW + gap : 0);
+    const sx = (W - totalW) / 2;
 
     drawText(g, titleStr, sx + tw / 2, rowY, isLand ? 14 : 17, theme.ink, 'center', '900');
 
@@ -107,14 +109,23 @@ export function drawPlayStage(ctx) {
     drawText(g, tempText, px + 48, rowY + 0.5, 10, tempCol, 'center', '800');
     addHit('play_temp_badge', px, py, pw, 24, actions.cycleTemp);
 
-    if (!isLand) {
+    if (isLand) {
+      const lx = px + pw + gap;
+      const target = ord ? (ord.targetPct || 80) : 100;
+      const ratio = Math.min(1, pct / target);
+      drawPill(g, lx, py, progW, 24, theme.card, theme.cardBorder);
+      if (ratio > 0) {
+        drawPill(g, lx + 2, py + 2, Math.max(12, Math.round((progW - 4) * ratio)), 20, ratio >= 1 ? theme.secondary : theme.accent);
+      }
+      drawText(g, ord ? `${pct}/${target}%` : `${pct}%`, lx + progW / 2, rowY + 0.5, 10, ratio >= 0.65 ? '#fff' : theme.ink, 'center', '800');
+    } else {
       const barW = 186, barH = 20, barX = (W - barW) / 2, barY = rowY + 20;
       drawPill(g, barX, barY, barW, barH, theme.card, theme.cardBorder, theme.shadow);
       if (pct > 0) {
         drawPill(g, barX + 2, barY + 2, Math.max(16, Math.round(((barW - 4) * pct) / 100)), barH - 4, pct >= 96 ? theme.secondary : theme.accent);
       }
       const progTxt = state.curIsWax ? (pct >= 96 ? '全碎达成!' : `脆壳碎裂 ${pct}%`) : (pct >= 100 ? '揉捏达成!' : `揉捏进度 ${pct}%`);
-      drawText(g, progTxt, W / 2, barY + barH / 2 + 0.5, 11, pct > 45 ? '#fff' : theme.ink, 'center', '800');
+      drawText(g, progTxt, W / 2, barY + barH / 2 + 0.5, 11, pct >= 65 ? '#fff' : theme.ink, 'center', '800');
     }
   }
 
