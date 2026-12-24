@@ -30,7 +30,7 @@ function adapt(now) {
   const avg = fSum / fN; fSum = fN = 0; diag.ms1 = Math.round(avg);
   if (fCool > 0) { fCool--; return; }
   const pr = r.getPixelRatio();
-  if (avg > 21 && pr > 1.5) { r.setPixelRatio(Math.max(1.5, pr - 0.5)); diag.pr = r.getPixelRatio(); fCool = 2; }
+  if (avg > 28 && pr > 1.5) { r.setPixelRatio(Math.max(1.5, pr - 0.5)); diag.pr = r.getPixelRatio(); fCool = 2; }
 }
 export const requestAnimationFrame = f => G.requestAnimationFrame(() => { const t = performance.now(); adapt(t); f(t); if (afterFrame) afterFrame(); });
 export const cancelAnimationFrame = id => G.cancelAnimationFrame(id);

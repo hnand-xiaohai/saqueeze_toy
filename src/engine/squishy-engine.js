@@ -37,11 +37,11 @@ const TOOLS = {
   palm:  { r: 1.75, keep: 0.45, floor: 0, rate: 1.8, grip: 0, plate: true },   // 平板从上往下压，越压越吃力
   peel:  { r: 0.24, maxDepth: 0.22, floor: 0.06, rate: 11,  grip: 0, peel: true }, // 剥壳：沿蜡壳刮掀，把大块蜡片整片撕下
 };
-const SUBSTEPS = 4, GRAVITY = 6, K_ANCHOR = 150, FINGER_SPEED = 9;
+const SUBSTEPS = 3, GRAVITY = 6, K_ANCHOR = 150, FINGER_SPEED = 9;
 const coarse = matchMedia('(pointer: coarse)').matches;
-// iPad Air 7 (11寸, M3) 逻辑宽≥700 且 GPU 强悍，不降级网格与透射材质；仅小屏手机适度轻量
+// 统一使用高性价比 4 级细分网格（2562 顶点/5120 三角面），平滑法线视觉一致但物理计算提速 4 倍
 const isTablet = coarse && Math.min(screen.width, screen.height) >= 700;
-const isLowEndPhone = coarse && !isTablet;
+const isLowEndPhone = true;
 let feel = FEELS.bouncy, feelName = 'bouncy', toyName = 'cake', tool = 'poke';
 
 // ───────────────────────── Pro 升级全局状态 ─────────────────────────
@@ -125,7 +125,7 @@ const canvas = document.getElementById('stage');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.96;
+renderer.toneMappingExposure = 1.06;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.needsUpdate = true;
@@ -139,21 +139,22 @@ __bakeEnv(renderer, scene, THREE, RoomEnvironment);
 const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 50);
 camera.position.set(0, 1.9, 5.9);
 
-const key = new THREE.DirectionalLight(0xfff8f0, 2.05);
-key.position.set(-2.8, 5.2, 3.2);
+// 高对比棚拍布光：主光锐利、背光轮廓清晰、降低环境雾感，让 3D 捏捏立体且通透
+const key = new THREE.DirectionalLight(0xfffaf2, 2.45);
+key.position.set(-2.6, 5.4, 3.4);
 key.castShadow = true;
 key.shadow.mapSize.set(512, 512);
 Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 1, far: 12 });
 key.shadow.bias = -0.0005; key.shadow.normalBias = 0.025;
 scene.add(key);
-const rim = new THREE.DirectionalLight(0xffead6, 0.85); rim.position.set(3.2, 2.4, -3.2); scene.add(rim);
-const hemi = new THREE.HemisphereLight(0xfff5ea, 0x6e4f3a, 0.22); scene.add(hemi);
+const rim = new THREE.DirectionalLight(0xffe8d2, 1.25); rim.position.set(3.2, 2.6, -3.0); scene.add(rim);
+const hemi = new THREE.HemisphereLight(0xfff8f2, 0x5c3e2c, 0.16); scene.add(hemi);
 const workbench = createWorkbenchEnvironment(scene);
 
 // 托盘（支持陶瓷盘 / 胡桃木板 / 硅胶垫材质与声学切换）
 const plate = new THREE.Mesh(
-  new THREE.CylinderGeometry(2.3, 2.38, 0.11, 96),
-  new THREE.MeshPhysicalMaterial({ color: 0xfef8ff, roughness: 0.24, clearcoat: 0.85, clearcoatRoughness: 0.12 })
+  new THREE.CylinderGeometry(2.3, 2.38, 0.11, 64),
+  new THREE.MeshPhysicalMaterial({ color: 0xfef8ff, roughness: 0.2, clearcoat: 0.9, clearcoatRoughness: 0.08 })
 );
 plate.position.y = -0.055; plate.receiveShadow = true; scene.add(plate);
 
@@ -611,8 +612,8 @@ geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.8, 0), 4);
 const faceU = { faceA: { value: null }, faceB: { value: null }, faceMix: { value: 0 }, pressTint: { value: new THREE.Vector3(0.93, 0.66, 0.68) }, stainCol: { value: new THREE.Vector3(1.0, 0.36, 0.02) },
                 holes: { value: [new THREE.Vector4(0, 0, 1, 2), new THREE.Vector4(0, 0, 1, 2), new THREE.Vector4(0, 0, 1, 2)] } };   // 破口：xyz = 方向，w = cos(半径)；w = 2 表示没有
 const skin = new THREE.MeshPhysicalMaterial({
-  roughness: 0.4, clearcoat: 0.35, clearcoatRoughness: 0.4,
-  sheen: 0.7, sheenColor: new THREE.Color(0xffd9e2), sheenRoughness: 0.5,
+  roughness: 0.34, clearcoat: 0.45, clearcoatRoughness: 0.22,
+  sheen: 0.12, sheenColor: new THREE.Color(0xffdfe8), sheenRoughness: 0.45,
 });
 // 贴图不走 UV，而是按“静止方向”在片元里投影，球面上没有接缝，脸会跟着形变一起被捏扁
 skin.onBeforeCompile = sh => {
@@ -641,6 +642,8 @@ skin.onBeforeCompile = sh => {
       float pr = smoothstep(0.0, 1.0, vPress);
       diffuseColor.rgb *= mix(vec3(1.0), pressTint, pr);
       diffuseColor.rgb *= 1.0 - 0.28 * torn;
+      // 轻度色彩对比度增强，消除发灰雾感
+      diffuseColor.rgb = pow(max(diffuseColor.rgb, vec3(0.0)), vec3(1.07));
     `);
 };
 // 不同手感配不同质感：硅胶微亮、奶油哑光、水感湿亮
@@ -1251,8 +1254,10 @@ function frame(now) {
   const dt = Math.min((now - last) / 1000, 1 / 30); last = now;
   if (!window.__manual) advance(dt);        // __manual：自动测试时由脚本自己一步步推进，不受浏览器给后台标签页降速的影响
   controls.update(); hintTick(now);
-  // 阴影每 3 帧刷新一次（省去 66% 阴影 Pass 开销，肉眼无感且捏动帧率大幅飙升）
-  if ((++_frameTick % 3) === 0 && renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
+  // 阴影仅在发生形变/按压时每 4 帧刷新一次（省去 75% 阴影 Pass 开销，静止时 0 阴影开销）
+  if ((++_frameTick & 3) === 0 && renderer.shadowMap.enabled && (fingers.length > 0 || activity > 0.006 || PRO.dipAnim > 0)) {
+    renderer.shadowMap.needsUpdate = true;
+  }
   // 破壳微震：仅在渲染瞬间叠加镜头偏移，不干扰 OrbitControls 轨道
   if (PRO.shake > 0.0005) {
     _shakeOff.set((Math.random() - 0.5) * PRO.shake, (Math.random() - 0.5) * PRO.shake, (Math.random() - 0.5) * PRO.shake * 0.5);
@@ -1271,12 +1276,14 @@ function advance(dt) {
     const tp = tempParams();
     const isWax = !!TOYS[toyName].wax;
 
-    // 冷藏状态下被手指揉捏会缓慢回温（模拟手温融霜）
+    // 冷藏状态下被手指揉捏会缓慢回温（节流每 0.35s 刷新一次，避免每帧触发材质/UI重算）
     if (PRO.tempMode === 'chilled' && fingers.length > 0 && PRO.tempC < 16) {
       PRO.tempC = Math.min(16, PRO.tempC + dt * 0.42);
-      sfx.setTempNorm(tempNorm());
-      updateTempUi();
-      applyShellTempLook();
+      if ((_frameTick % 20) === 0) {
+        sfx.setTempNorm(tempNorm());
+        updateTempUi();
+        applyShellTempLook();
+      }
     }
 
     // 蘸蜡冷却微动画
@@ -1319,24 +1326,29 @@ function advance(dt) {
       if (k === 3) slimeAcc = 0;
       slimeSurface();
     } else {
-      const h = dt / SUBSTEPS;
-      for (let s = 0; s < SUBSTEPS; s++) substep(h);
-      faceU.faceMix.value += ((deepest > 0.12 ? 1 : 0) - faceU.faceMix.value) * (1 - Math.exp(-14 * dt));
-      syncMesh();
-      if (isWax) {
-        if ((_frameTick & 1) === 0) kneadUpdate(dt * 2, activity);
-        waxUpdate(dt);
-        stepDetachedShards(dt);
-        stepCrumbs(dt);
-        updateToppings(dt);
+      const idle = fingers.length === 0 && activity < 0.0018 && !_detachedMoving && !TOYS[toyName].fizz && !TOYS[toyName].yolk && !TOYS[toyName].soap;
+      if (!idle) {
+        const h = dt / SUBSTEPS;
+        for (let s = 0; s < SUBSTEPS; s++) substep(h);
+        faceU.faceMix.value += ((deepest > 0.12 ? 1 : 0) - faceU.faceMix.value) * (1 - Math.exp(-14 * dt));
+        syncMesh();
+        if (isWax) {
+          if ((_frameTick & 1) === 0) kneadUpdate(dt * 2, activity);
+          waxUpdate(dt);
+          stepDetachedShards(dt);
+          stepCrumbs(dt);
+          updateToppings(dt);
+        } else {
+          stepCrumbs(dt);
+        }
+        if (TOYS[toyName].beads) beadsUpdate();
+        if (TOYS[toyName].fizz) fizzUpdate(dt);
+        if (TOYS[toyName].soap) soapUpdate(dt);
+        if (TOYS[toyName].bag) bagUpdate();
+        if (TOYS[toyName].yolk) yolkUpdate(dt);
       } else {
         stepCrumbs(dt);
       }
-      if (TOYS[toyName].beads) beadsUpdate();
-      if (TOYS[toyName].fizz) fizzUpdate(dt);
-      if (TOYS[toyName].soap) soapUpdate(dt);
-      if (TOYS[toyName].bag) bagUpdate();
-      if (TOYS[toyName].yolk) yolkUpdate(dt);
     }
     for (const f of fingers) f.mesh.position.copy(f.c);
     const snd = TOYS[toyName].sound;
@@ -1688,7 +1700,10 @@ function makeClayTex() {            // 黏土：纯色加一点颗粒
 // 碎片是两级的：约 28 块“大板”，每块大板里又分成大小不一的小碎片（共 230 块左右）。
 // 受力不大的地方只沿大板的边界裂开、整块松动；手指正下方受力很大，小碎片之间也裂开，碎成小渣掉下来。
 // 所以离受力点越近碎得越小，越远掉下来的块越大——和真的脆壳一样。
-const WAX = { n: 0, max: 236, plates: 28, crackAt: 0.07, shatterAt: 0.17 };
+const WAX = { n: 0, max: 164, plates: 28, crackAt: 0.07, shatterAt: 0.17 };
+const _plHit = new Uint8Array(WAX.plates);
+const shResting = new Uint8Array(WAX.max);
+let _detachedMoving = false;
 const waxSeed = new Float32Array(WAX.max * 3), waxSt = new Uint8Array(256 * 4), vertShard = new Uint8Array(N), shardPlate = new Uint8Array(WAX.max);
 const shardDev = new Float32Array(WAX.max), shardPrev = new Float32Array(WAX.max); let grind = 0, devMax = 0, devMaxV = 0, volScale = 1;
 let waxReady = false, near1 = 0, near2 = 0, nearGap = 0;
@@ -1751,9 +1766,9 @@ function waxInit() {
    · 裂了：同一块大板上的碎片作为一个刚体，跟着大板中心处的黏土平移、倾斜；
    · 碎了：每块小碎片各自是一个刚体，跟着自己中心处的黏土平移、倾斜。
    蜡板是硬的、黏土是软的，所以黏土一变形，相邻蜡板之间就真的错开、翘起、露出缝，从侧面能看到蜡的厚度。 */
-const SHELL = { t: 0.055, sink: 0.03, rings: 3, seg: 0.085 };
-const shellMat = new THREE.MeshPhysicalMaterial({ vertexColors: true, color: 0xfffaf5, roughness: 0.14, clearcoat: 1.0, clearcoatRoughness: 0.06,
-  envMapIntensity: 1.15, transmission: 0, thickness: 0, ior: 1.48 });   // 锐利清透脆蜡高光，彻底消除发白朦胧感
+const SHELL = { t: 0.055, sink: 0.03, rings: 2, seg: 0.12 };
+const shellMat = new THREE.MeshPhysicalMaterial({ vertexColors: true, color: 0xfffaf5, roughness: 0.09, clearcoat: 1.0, clearcoatRoughness: 0.04,
+  envMapIntensity: 1.45, transmission: 0, thickness: 0, ior: 1.5 });   // 高锐度糖釉脆蜡高光，极致立体通透
 const shell = new THREE.Mesh(new THREE.BufferGeometry(), shellMat);
 shell.castShadow = true; shell.receiveShadow = true; shell.frustumCulled = false; shell.visible = false; scene.add(shell);
 // 手机上半透明的蜡壳用的是普通的透明混合。每块蜡片是一块有侧壁的立体板，透明混合会把板和板之间的侧壁也画出来，
@@ -2068,6 +2083,7 @@ function detachShard(s, kickDir = null, kickMul = 1) {
   shAng[s*3+2] = (Math.random() - 0.5) * 11;
 
   shDet[s] = 1;
+  shResting[s] = 0;
   shBounced[s] = 0;
   waxSt[s*4] = 255;
 
@@ -2075,17 +2091,21 @@ function detachShard(s, kickDir = null, kickMul = 1) {
 }
 
 function stepDetachedShards(dt) {
+  _detachedMoving = false;
   if (!SD) return;
   const tray = TRAY_PRESETS[PRO.trayKind];
   for (let s = 0; s < WAX.n; s++) {
     if (shDet[s] !== 1) continue;
+    if (shResting[s]) continue;
     const o = s * 3;
     const speedSq = shVel[o]*shVel[o] + shVel[o+1]*shVel[o+1] + shVel[o+2]*shVel[o+2];
     if (shPos[o+1] <= 0.036 && speedSq < 0.002 && Math.abs(shAng[o]) + Math.abs(shAng[o+1]) + Math.abs(shAng[o+2]) < 0.08) {
       shVel[o] = shVel[o+1] = shVel[o+2] = 0;
       shAng[o] = shAng[o+1] = shAng[o+2] = 0;
+      shResting[s] = 1;
       continue;
     }
+    _detachedMoving = true;
     shVel[o+1] -= 13.5 * dt;
     shPos[o] += shVel[o] * dt;
     shPos[o+1] += shVel[o+1] * dt;
@@ -2242,7 +2262,8 @@ function shellUpdate() {
   for (let s = 0; s < WAX.n; s++) {
     const st = waxSt[s*4], det = shDet[s], i0 = range[s*2], i1 = range[s*2+1];
     if (st === 1 || det === 2) { for (let i = i0 * 3; i < i1 * 3; i++) P[i] = 0; continue; }     // 破口或已被二次压碎成渣：隐藏
-    if (det === 1) {                               // 已脱落的独立刚体蜡片：按 shPos + shQuat 自由飞行/落盘
+    if (det === 1) {                               // 已脱落的独立刚体蜡片：静止后跳过每帧四元数重算
+      if (shResting[s] === 2) continue;
       const cx = restC[s*3], cy = restC[s*3+1], cz = restC[s*3+2];
       const px = shPos[s*3], py = shPos[s*3+1], pz = shPos[s*3+2];
       const q = shQuat[s];
@@ -2253,6 +2274,7 @@ function shellUpdate() {
         _n3.set(nrest[o], nrest[o+1], nrest[o+2]).applyQuaternion(q);
         NO[o] = _n3.x; NO[o+1] = _n3.y; NO[o+2] = _n3.z;
       }
+      if (shResting[s] === 1) shResting[s] = 2;
       continue;
     }
     if (st === 0) {                                // 完好：每个顶点跟着正下方的黏土
@@ -2333,10 +2355,11 @@ function applyShellTempLook() {
   if (tn < 0) _baseShellCol.lerp(_frostCol, -tn * 0.10);
   shellMat.color.copy(_baseShellCol);
   const clear = toy.clear || 0;
-  // 去掉发灰的白色 sheen 雾感，改用锐利清漆高光 + 低粗糙度表现冰脆/釉面清晰度
-  shellMat.roughness = tn < 0 ? 0.11 : tn > 0 ? 0.24 : 0.15;
+  // 去掉发灰的白色 sheen 雾感，改用超高锐度糖釉清漆高光 + 低粗糙度表现冰脆/釉面清晰度
+  shellMat.roughness = tn < 0 ? 0.07 : tn > 0 ? 0.18 : 0.10;
   shellMat.clearcoat = 1.0;
-  shellMat.clearcoatRoughness = tn < 0 ? 0.05 : tn > 0 ? 0.14 : 0.08;
+  shellMat.clearcoatRoughness = tn < 0 ? 0.03 : tn > 0 ? 0.10 : 0.05;
+  shellMat.envMapIntensity = tn < 0 ? 1.55 : 1.38;
   shellMat.sheen = 0;
   shellMat.transmission = 0;
   const wantTrans = clear > 0.3;
@@ -2353,7 +2376,7 @@ function waxReset() {
   shellBuild(TOYS[toyName]);
   applyShellTempLook();
   for (let k = 0; k < 256; k++) { waxSt[k*4] = 0; waxSt[k*4+3] = 255; }
-  shDet.fill(0); shBounced.fill(0);
+  shDet.fill(0); shResting.fill(0); shBounced.fill(0); _detachedMoving = false;
   PRO.allCrushedNotified = false;
   resetCrumbs();
   const bare = TOYS[toyName].bare;
@@ -2386,7 +2409,8 @@ function waxUpdate(dt) {
 
   if (radial && !WR.p && devMax > crackAt) waxRadial(dirs[devMaxV*3], dirs[devMaxV*3+1], dirs[devMaxV*3+2]);
   else if (radial && WR.p && fingers.length && devMax > crackAt) WR.A = Math.min(3.2, WR.A + dt * 0.5);
-  const plHit = new Uint8Array(WAX.plates);
+  _plHit.fill(0);
+  const plHit = _plHit;
   const down = fingers.length > 0;
 
   for (let s = 0; s < WAX.n; s++) {
@@ -3618,7 +3642,7 @@ function applyFeel() {            // 有自带手感的捏捏（史莱姆）用�
 const CLAY_FEEL = { kShape: 320, damp: 60, vol: 0.2, spread: 0.2, plastic: 12, yield: 0.035, gravity: 2, fixed: true };     // 黏土：不回弹
 // 咸鸭蛋：一层黏土包着一包液体。体积严格守恒（按这里，别处就鼓起来），比实心黏土软、会晃一下，形变只留住一部分
 const EGG_FEEL = { kShape: 300, damp: 40, vol: 1.0, spread: 0.24, plastic: 9, yield: 0.05, gravity: 2, fixed: true };
-const CLAY_LOOK = { roughness: 0.88, clearcoat: 0, sheen: 0.25 };
+const CLAY_LOOK = { roughness: 0.48, clearcoat: 0.34, clearcoatRoughness: 0.18, sheen: 0 };
 const TOYS = {
   slime: { fluid: true },          // 史莱姆不是软体，而是一团流体粒子（见下面的 slime* 函数）
   cake: { shape: cakeShape, face: makeCakeFace },
