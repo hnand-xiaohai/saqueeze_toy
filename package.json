@@ -3,12 +3,15 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "咔嚓捏捏铺 - 纯微信小游戏工程（原生 Canvas 2D · 60 FPS）",
+  "description": "咔嚓捏捏铺 - 纯微信小游戏工程",
   "scripts": {
     "build": "node scripts/build.mjs",
     "build:preview": "node scripts/build-preview.mjs",
     "watch": "node scripts/build.mjs --watch",
     "test": "node scripts/test-core.mjs"
+  },
+  "dependencies": {
+    "three": "0.170.0"
   },
   "devDependencies": {
     "esbuild": "^0.28.2"
